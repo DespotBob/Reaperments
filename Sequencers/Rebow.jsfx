@@ -1,8 +1,10 @@
 desc: Rebow
-Version: 1.1
+Version: 1.3
 tags: MIDI generator
 author: DespotBob
 changelog:
+  UI scales with window size (retina aware); graph limited to twice the control panel width.
+  CC number/min/max are drag-to-edit boxes (double-click resets).
   Tempo-synced note length, attack/decay in milliseconds, no plateau.
   Initial release.
 about:
@@ -12,12 +14,12 @@ about:
   that places the peak within the note length. Note events pass through.
   Use different CC numbers for Expression and Dynamics.
 
-slider1:11<0,127,1>Expression CC
-slider2:20<0,127,1>Expression Min
-slider3:120<0,127,1>Expression Max
-slider4:1<0,127,1>Dynamics CC
-slider5:20<0,127,1>Dynamics Min
-slider6:110<0,127,1>Dynamics Max
+slider1:11<0,127,1>-Expression CC
+slider2:20<0,127,1>-Expression Min
+slider3:120<0,127,1>-Expression Max
+slider4:1<0,127,1>-Dynamics CC
+slider5:20<0,127,1>-Dynamics Min
+slider6:110<0,127,1>-Dynamics Max
 slider7:350<1,5000,1>Attack (ms)
 slider8:750<1,5000,1>Decay (ms)
 slider9:8<0,13,1{4 Bars,3 Bars,2 Bars,1/1,1/2.,1/2,1/2T,1/4.,1/4,1/4T,1/8.,1/8,1/8T,1/16}>Note Length
@@ -26,6 +28,7 @@ in_pin:none
 out_pin:none
 
 @init
+gfx_ext_retina = 1;
 env_active = 0;
 env_age = 16;
 
@@ -107,58 +110,127 @@ while (midirecv(offset, msg1, msg2, msg3)) (
 );
 advance_envelopes(cursor, samplesblock);
 
-@gfx 640 300
+@gfx 740 410
 update_length();
+
+W0 = 740;
+H0 = 410;
+z = max(0.2, min(gfx_w / W0, gfx_h / H0));
+ox = floor((gfx_w - W0 * z) * 0.5);
+oy = floor((gfx_h - H0 * z) * 0.5);
+
+function sx(x) ( ox + x * z; );
+function sy(y) ( oy + y * z; );
+function rect(x, y, w, h, fill) ( gfx_rect(sx(x), sy(y), w * z, h * z, fill); );
+function line(x1, y1, x2, y2) ( gfx_line(sx(x1), sy(y1), sx(x2), sy(y2), 1); );
+function font(size, flags) ( gfx_setfont(1, "Arial", max(6, floor(size * z)), flags); );
+function text(str, x, y) ( gfx_x = sx(x); gfx_y = sy(y); gfx_drawstr(str); );
+
+function def(i)
+(
+  i === 1 ? 11 : i === 2 ? 20 : i === 3 ? 120 : i === 4 ? 1 : i === 5 ? 20 : 110;
+);
+
+function ctl(i, x, y, lbl, r, g, b) local(bx, bw, bh, hov, v, t, tw, th)
+(
+  bx = x + 28;
+  bw = 52;
+  bh = 22;
+  hov = mouse_x >= sx(x) && mouse_x < sx(bx + bw) && mouse_y >= sy(y) && mouse_y < sy(y + bh);
+  hov && (mouse_cap & 1) && !(prev_cap & 1) ? (
+    t = time_precise();
+    last_i === i && t - last_t < 0.4 ? (
+      slider(i) = def(i);
+      slider_automate(2^(i - 1), 0);
+      slider_automate(2^(i - 1), 1);
+      drag_i = 0;
+      last_i = 0;
+    ) : (
+      drag_i = i;
+      drag_x0 = mouse_x;
+      drag_v0 = slider(i);
+      last_i = i;
+      last_t = t;
+    );
+  );
+  drag_i === i ? (
+    mouse_cap & 1 ? (
+      v = max(0, min(127, floor(drag_v0 + (mouse_x - drag_x0) / (2 * z) + 0.5)));
+      v !== slider(i) ? (
+        slider(i) = v;
+        slider_automate(2^(i - 1), 0);
+      );
+    ) : (
+      slider_automate(2^(i - 1), 1);
+      drag_i = 0;
+    );
+  );
+  font(11, 0);
+  gfx_set(0.72, 0.74, 0.78, 1);
+  text(lbl, x, y + 5);
+  gfx_set(0.035, 0.04, 0.05, 1);
+  rect(bx, y, bw, bh, 1);
+  hov || drag_i === i ? gfx_set(r, g, b, 1) : gfx_set(r, g, b, 0.45);
+  rect(bx, y, bw, bh, 0);
+  sprintf(#val, "%d", slider(i));
+  gfx_set(0.94, 0.95, 0.97, 1);
+  gfx_measurestr(#val, tw, th);
+  gfx_x = sx(bx + bw * 0.5) - tw * 0.5;
+  gfx_y = sy(y + bh * 0.5) - th * 0.5;
+  gfx_drawstr(#val);
+);
 gfx_set(0.08, 0.09, 0.10, 1);
 gfx_rect(0, 0, gfx_w, gfx_h, 1);
 
-gfx_setfont(1, "Arial", 16, 'b');
+font(16, 'b');
 gfx_set(0.94, 0.95, 0.97, 1);
-gfx_x = 18;
-gfx_y = 12;
-gfx_drawstr("RE-BOW SHAPE");
+text("RE-BOW SHAPE", 12, 10);
 
-gfx_setfont(2, "Arial", 11, 0);
-sprintf(#expr_label, "Expression CC %d   %d - %d", floor(slider1), floor(min(slider2, slider3)), floor(max(slider2, slider3)));
-sprintf(#dyn_label, "Dynamics CC %d   %d - %d", floor(slider4), floor(min(slider5, slider6)), floor(max(slider5, slider6)));
 sprintf(#time_label, "Attack %d ms     Decay %d ms     Note length %.2f s", slider7, slider8, len_sec);
 
+font(11, 'b');
 gfx_set(0.30, 0.82, 0.74, 1);
-gfx_x = 18;
-gfx_y = 40;
-gfx_drawstr(#expr_label);
-gfx_set(1, 0.63, 0.30, 1);
-gfx_x = 250;
-gfx_y = 40;
-gfx_drawstr(#dyn_label);
-gfx_set(0.72, 0.74, 0.78, 1);
-gfx_x = 18;
-gfx_y = 266;
-gfx_drawstr(#time_label);
+text("EXPRESSION", 12, 49);
+ctl(1, 104, 44, "CC", 0.30, 0.82, 0.74);
+ctl(2, 180, 44, "Min", 0.30, 0.82, 0.74);
+ctl(3, 256, 44, "Max", 0.30, 0.82, 0.74);
 
-graph_x = 52;
-graph_y = 67;
-graph_w = gfx_w - 76;
-graph_h = 174;
+font(11, 'b');
+gfx_set(1, 0.63, 0.30, 1);
+text("DYNAMICS", 12, 81);
+ctl(4, 104, 76, "CC", 1, 0.63, 0.30);
+ctl(5, 180, 76, "Min", 1, 0.63, 0.30);
+ctl(6, 256, 76, "Max", 1, 0.63, 0.30);
+
+font(9, 0);
+gfx_set(0.55, 0.57, 0.60, 1);
+text("Drag a value left/right to change it.", 12, 106);
+text("Double-click a value or its label to reset.", 12, 118);
+prev_cap = mouse_cap;
+
+graph_x = 40;
+graph_y = 150;
+graph_w = 680;
+graph_h = 200;
 gfx_set(0.035, 0.04, 0.05, 1);
-gfx_rect(graph_x, graph_y, graph_w, graph_h, 1);
+rect(graph_x, graph_y, graph_w, graph_h, 1);
 
 gfx_set(0.25, 0.27, 0.30, 0.7);
-gfx_line(graph_x, graph_y, graph_x + graph_w, graph_y, 1);
-gfx_line(graph_x, graph_y + graph_h * 0.5, graph_x + graph_w, graph_y + graph_h * 0.5, 1);
-gfx_line(graph_x, graph_y + graph_h, graph_x + graph_w, graph_y + graph_h, 1);
+line(graph_x, graph_y, graph_x + graph_w, graph_y);
+line(graph_x, graph_y + graph_h * 0.5, graph_x + graph_w, graph_y + graph_h * 0.5);
+line(graph_x, graph_y + graph_h, graph_x + graph_w, graph_y + graph_h);
 
 gfx_set(0.30, 0.82, 0.74, 0.25);
-gfx_line(graph_x, graph_y + graph_h * (1 - min(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider2, slider3) / 127), 1);
-gfx_line(graph_x, graph_y + graph_h * (1 - max(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider2, slider3) / 127), 1);
+line(graph_x, graph_y + graph_h * (1 - min(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider2, slider3) / 127));
+line(graph_x, graph_y + graph_h * (1 - max(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider2, slider3) / 127));
 gfx_set(1, 0.63, 0.30, 0.25);
-gfx_line(graph_x, graph_y + graph_h * (1 - min(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider5, slider6) / 127), 1);
-gfx_line(graph_x, graph_y + graph_h * (1 - max(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider5, slider6) / 127), 1);
+line(graph_x, graph_y + graph_h * (1 - min(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider5, slider6) / 127));
+line(graph_x, graph_y + graph_h * (1 - max(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider5, slider6) / 127));
 
 length = len_sec;
 peak_x = graph_x + graph_w * max(1, slider7) / (max(1, slider7) + max(1, slider8));
 gfx_set(0.40, 0.43, 0.47, 0.65);
-gfx_line(peak_x, graph_y, peak_x, graph_y + graph_h, 1);
+line(peak_x, graph_y, peak_x, graph_y + graph_h);
 
 i = 0;
 while (i < 64) (
@@ -174,31 +246,25 @@ while (i < 64) (
   dyn_max = max(slider5, slider6);
 
   gfx_set(0.30, 0.82, 0.74, 1);
-  gfx_line(x0, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve0) / 127),
-           x1, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve1) / 127), 1);
+  line(x0, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve0) / 127),
+       x1, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve1) / 127));
   gfx_set(1, 0.63, 0.30, 1);
-  gfx_line(x0, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve0) / 127),
-           x1, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve1) / 127), 1);
+  line(x0, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve0) / 127),
+       x1, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve1) / 127));
   i += 1;
 );
 
-gfx_setfont(2, "Arial", 10, 0);
+font(10, 0);
 gfx_set(0.65, 0.67, 0.70, 1);
-gfx_x = graph_x - 27;
-gfx_y = graph_y - 5;
-gfx_drawstr("127");
-gfx_x = graph_x - 15;
-gfx_y = graph_y + graph_h * 0.5 - 5;
-gfx_drawstr("64");
-gfx_x = graph_x - 8;
-gfx_y = graph_y + graph_h - 10;
-gfx_drawstr("0");
-sprintf(#start_label, "0.00 s");
+text("127", graph_x - 27, graph_y - 5);
+text("64", graph_x - 18, graph_y + graph_h * 0.5 - 5);
+text("0", graph_x - 10, graph_y + graph_h - 10);
+text("0.00 s", graph_x, graph_y + graph_h + 7);
 sprintf(#end_label, "%.2f s", length);
-gfx_x = graph_x;
-gfx_y = graph_y + graph_h + 7;
-gfx_drawstr(#start_label);
 gfx_measurestr(#end_label, text_w, text_h);
-gfx_x = graph_x + graph_w - text_w;
-gfx_y = graph_y + graph_h + 7;
+gfx_x = sx(graph_x + graph_w) - text_w;
+gfx_y = sy(graph_y + graph_h + 7);
 gfx_drawstr(#end_label);
+font(11, 0);
+gfx_set(0.72, 0.74, 0.78, 1);
+text(#time_label, 12, graph_y + graph_h + 30);
