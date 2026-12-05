@@ -1,0 +1,204 @@
+desc: Rebow
+Version: 1.1
+tags: MIDI generator
+author: DespotBob
+changelog:
+  Tempo-synced note length, attack/decay in milliseconds, no plateau.
+  Initial release.
+about:
+  Generates independent Expression and Dynamics CC swells on each note-on.
+  The swell is one smooth curve (min -> max -> min) spanning the tempo-synced
+  note length, with no sustain plateau. Attack and Decay (ms) set the ratio
+  that places the peak within the note length. Note events pass through.
+  Use different CC numbers for Expression and Dynamics.
+
+slider1:11<0,127,1>Expression CC
+slider2:20<0,127,1>Expression Min
+slider3:120<0,127,1>Expression Max
+slider4:1<0,127,1>Dynamics CC
+slider5:20<0,127,1>Dynamics Min
+slider6:110<0,127,1>Dynamics Max
+slider7:350<1,5000,1>Attack (ms)
+slider8:750<1,5000,1>Decay (ms)
+slider9:8<0,13,1{4 Bars,3 Bars,2 Bars,1/1,1/2.,1/2,1/2T,1/4.,1/4,1/4T,1/8.,1/8,1/8T,1/16}>Note Length
+
+in_pin:none
+out_pin:none
+
+@init
+env_active = 0;
+env_age = 16;
+
+function update_length() local(bar, beats, bpm)
+(
+  bar = ts_denom > 0 ? ts_num * 4 / ts_denom : 4;
+  beats = slider9 === 0 ? bar * 4 : slider9 === 1 ? bar * 3 : slider9 === 2 ? bar * 2 :
+    slider9 === 3 ? bar : slider9 === 4 ? 3 : slider9 === 5 ? 2 : slider9 === 6 ? 4 / 3 :
+    slider9 === 7 ? 1.5 : slider9 === 8 ? 1 : slider9 === 9 ? 2 / 3 : slider9 === 10 ? 0.75 :
+    slider9 === 11 ? 0.5 : slider9 === 12 ? 1 / 3 : 0.25;
+  bpm = tempo > 0 ? tempo : 120;
+  len_sec = max(0.01, beats * 60 / bpm);
+);
+
+function smooth(x)
+(
+  x = max(0, min(1, x));
+  x * x * (3 - 2 * x);
+);
+
+function shape(t) local(peak)
+(
+  peak = len_sec * max(1, slider7) / (max(1, slider7) + max(1, slider8));
+  t <= peak ? smooth(t / peak) : smooth((len_sec - t) / (len_sec - peak));
+);
+
+function send_levels(offset, channel, age) local(curve, expr_min, expr_max, dyn_min, dyn_max)
+(
+  curve = shape(age);
+  expr_min = min(slider2, slider3);
+  expr_max = max(slider2, slider3);
+  dyn_min = min(slider5, slider6);
+  dyn_max = max(slider5, slider6);
+  midisend(offset, $xB0 | channel, floor(slider1), floor(expr_min + (expr_max - expr_min) * curve + 0.5));
+  midisend(offset, $xB0 | channel, floor(slider4), floor(dyn_min + (dyn_max - dyn_min) * curve + 0.5));
+);
+
+function advance_envelopes(from_offset, to_offset) local(channel, delta, remaining, finish_offset)
+(
+  delta = max(0, to_offset - from_offset) / srate;
+  channel = 0;
+  loop(16,
+    env_active[channel] ? (
+      remaining = len_sec - env_age[channel];
+      delta >= remaining ? (
+        finish_offset = from_offset + ceil(remaining * srate);
+        finish_offset = max(from_offset, min(to_offset, min(samplesblock - 1, finish_offset)));
+        send_levels(finish_offset, channel, len_sec);
+        env_active[channel] = 0;
+        env_age[channel] = 0;
+      ) : (
+        env_age[channel] += delta;
+      );
+    );
+    channel += 1;
+  );
+);
+
+@block
+update_length();
+channel = 0;
+loop(16,
+  env_active[channel] ? send_levels(0, channel, env_age[channel]);
+  channel += 1;
+);
+
+cursor = 0;
+while (midirecv(offset, msg1, msg2, msg3)) (
+  advance_envelopes(cursor, offset);
+  cursor = offset;
+  status = msg1 & $xF0;
+  channel = msg1 & $x0F;
+  status === $x90 && msg3 > 0 ? (
+    env_active[channel] = 1;
+    env_age[channel] = 0;
+    send_levels(offset, channel, 0);
+  );
+  midisend(offset, msg1, msg2, msg3);
+);
+advance_envelopes(cursor, samplesblock);
+
+@gfx 640 300
+update_length();
+gfx_set(0.08, 0.09, 0.10, 1);
+gfx_rect(0, 0, gfx_w, gfx_h, 1);
+
+gfx_setfont(1, "Arial", 16, 'b');
+gfx_set(0.94, 0.95, 0.97, 1);
+gfx_x = 18;
+gfx_y = 12;
+gfx_drawstr("RE-BOW SHAPE");
+
+gfx_setfont(2, "Arial", 11, 0);
+sprintf(#expr_label, "Expression CC %d   %d - %d", floor(slider1), floor(min(slider2, slider3)), floor(max(slider2, slider3)));
+sprintf(#dyn_label, "Dynamics CC %d   %d - %d", floor(slider4), floor(min(slider5, slider6)), floor(max(slider5, slider6)));
+sprintf(#time_label, "Attack %d ms     Decay %d ms     Note length %.2f s", slider7, slider8, len_sec);
+
+gfx_set(0.30, 0.82, 0.74, 1);
+gfx_x = 18;
+gfx_y = 40;
+gfx_drawstr(#expr_label);
+gfx_set(1, 0.63, 0.30, 1);
+gfx_x = 250;
+gfx_y = 40;
+gfx_drawstr(#dyn_label);
+gfx_set(0.72, 0.74, 0.78, 1);
+gfx_x = 18;
+gfx_y = 266;
+gfx_drawstr(#time_label);
+
+graph_x = 52;
+graph_y = 67;
+graph_w = gfx_w - 76;
+graph_h = 174;
+gfx_set(0.035, 0.04, 0.05, 1);
+gfx_rect(graph_x, graph_y, graph_w, graph_h, 1);
+
+gfx_set(0.25, 0.27, 0.30, 0.7);
+gfx_line(graph_x, graph_y, graph_x + graph_w, graph_y, 1);
+gfx_line(graph_x, graph_y + graph_h * 0.5, graph_x + graph_w, graph_y + graph_h * 0.5, 1);
+gfx_line(graph_x, graph_y + graph_h, graph_x + graph_w, graph_y + graph_h, 1);
+
+gfx_set(0.30, 0.82, 0.74, 0.25);
+gfx_line(graph_x, graph_y + graph_h * (1 - min(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider2, slider3) / 127), 1);
+gfx_line(graph_x, graph_y + graph_h * (1 - max(slider2, slider3) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider2, slider3) / 127), 1);
+gfx_set(1, 0.63, 0.30, 0.25);
+gfx_line(graph_x, graph_y + graph_h * (1 - min(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - min(slider5, slider6) / 127), 1);
+gfx_line(graph_x, graph_y + graph_h * (1 - max(slider5, slider6) / 127), graph_x + graph_w, graph_y + graph_h * (1 - max(slider5, slider6) / 127), 1);
+
+length = len_sec;
+peak_x = graph_x + graph_w * max(1, slider7) / (max(1, slider7) + max(1, slider8));
+gfx_set(0.40, 0.43, 0.47, 0.65);
+gfx_line(peak_x, graph_y, peak_x, graph_y + graph_h, 1);
+
+i = 0;
+while (i < 64) (
+  t0 = length * i / 64;
+  t1 = length * (i + 1) / 64;
+  x0 = graph_x + graph_w * i / 64;
+  x1 = graph_x + graph_w * (i + 1) / 64;
+  curve0 = shape(t0);
+  curve1 = shape(t1);
+  expr_min = min(slider2, slider3);
+  expr_max = max(slider2, slider3);
+  dyn_min = min(slider5, slider6);
+  dyn_max = max(slider5, slider6);
+
+  gfx_set(0.30, 0.82, 0.74, 1);
+  gfx_line(x0, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve0) / 127),
+           x1, graph_y + graph_h * (1 - (expr_min + (expr_max - expr_min) * curve1) / 127), 1);
+  gfx_set(1, 0.63, 0.30, 1);
+  gfx_line(x0, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve0) / 127),
+           x1, graph_y + graph_h * (1 - (dyn_min + (dyn_max - dyn_min) * curve1) / 127), 1);
+  i += 1;
+);
+
+gfx_setfont(2, "Arial", 10, 0);
+gfx_set(0.65, 0.67, 0.70, 1);
+gfx_x = graph_x - 27;
+gfx_y = graph_y - 5;
+gfx_drawstr("127");
+gfx_x = graph_x - 15;
+gfx_y = graph_y + graph_h * 0.5 - 5;
+gfx_drawstr("64");
+gfx_x = graph_x - 8;
+gfx_y = graph_y + graph_h - 10;
+gfx_drawstr("0");
+sprintf(#start_label, "0.00 s");
+sprintf(#end_label, "%.2f s", length);
+gfx_x = graph_x;
+gfx_y = graph_y + graph_h + 7;
+gfx_drawstr(#start_label);
+gfx_measurestr(#end_label, text_w, text_h);
+gfx_x = graph_x + graph_w - text_w;
+gfx_y = graph_y + graph_h + 7;
+gfx_drawstr(#end_label);

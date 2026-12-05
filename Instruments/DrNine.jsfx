@@ -1,5 +1,5 @@
 Version: 1.0
-desc: Dr. Nine Drum Synthesizer (9W9 port) by chmaha
+desc: Dr. Rob Drum Synthesizer (9W9 port) by chmaha
 tags: instrument
 author: chmaha
 changelog:
@@ -1108,7 +1108,7 @@ function vname(c, str) (
 ?>
 function update_midi_note_names() global(map_mode chan_sel)
             local(state, tmp, oldch, i)
-(
+(cd 
   tmp = (map_mode+1) | (chan_sel << 8);
   state != tmp ? (
     set_midi_note_name(-1,0,0,"");

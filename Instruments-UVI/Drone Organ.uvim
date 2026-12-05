@@ -1,0 +1,85 @@
+<UVI4>
+    <Engine Name="" Bypass="0" SyncToHost="0" GlobalTune="440" Tempo="120" AutoPlay="1" DisplayName="Default Multi" MeterNumerator="4" MeterDenominator="4">
+        <Properties PerformancePath="D:\Users\rlan\OneDrive\Audio\Uvi Instruments\Drone Organ.uvim"/>
+        <Synth Name="uvi" Bypass="0" Gain="1" Pan="0" DisplayName="Master" OutputName="" BypassInsertFX="0">
+            <Auxs>
+                <AuxEffect Name="Aux0" Bypass="0" Gain="1" Pan="0" PreInsert="1" DisplayName="Aux 1"/>
+                <AuxEffect Name="Aux1" Bypass="0" Gain="1" Pan="0" PreInsert="1" DisplayName="Aux 2"/>
+                <AuxEffect Name="Aux2" Bypass="0" Gain="1" Pan="0" PreInsert="1" DisplayName="Aux 3"/>
+                <AuxEffect Name="Aux3" Bypass="0" Gain="1" Pan="0" PreInsert="1" DisplayName="Aux 4"/>
+            </Auxs>
+            <Children>
+                <Part Name="Part 0" Bypass="0" Gain="1" Pan="0" Mute="0" MidiMute="0" Solo="0" DisplayName="Part 1" CoarseTune="0" FineTune="0" TransposeOctaves="0" TransposeSemiTones="0" OutputName="" ExclusiveGroup="0" MidiInput="0" MidiChannel="0" LowKey="0" HighKey="127" LowVelocity="1" HighVelocity="127" LowKeyFade="0" HighKeyFade="0" LowVelocityFade="0" HighVelocityFade="0" RestrictVelocityRange="0" RestrictKeyRange="0" Streaming="1" BypassInsertFX="0">
+                    <Connections>
+                        <SignalConnection Name="SignalConnection 1" Ratio="1" Source="@MIDI CC 11" Destination="Gain" Mapper="" ConnectionMode="0" Bypass="0" Inverted="0"/>
+                        <SignalConnection Name="SignalConnection 0" Ratio="1" Source="@MIDI CC 7" Destination="Gain" Mapper="" ConnectionMode="1" Bypass="0" Inverted="0" Offset="0" SignalConnectionVersion="1"/>
+                        <SignalConnection Name="SignalConnection 0" Ratio="1" Source="@MIDI CC 10" Destination="Pan" Mapper="" ConnectionMode="1" Bypass="0" Inverted="0" Offset="0" SignalConnectionVersion="1"/>
+                    </Connections>
+                    <Properties PartColour="ffa9a9a9"/>
+                    <ControlSignalSources/>
+                    <BusRouters>
+                        <BusRouter Name="AuxSend0" Bypass="0" Gain="0" Destination="../../Aux0" PreFader="0" BusRouterVersion="1"/>
+                        <BusRouter Name="AuxSend1" Bypass="0" Gain="0" Destination="../../Aux1" PreFader="0" BusRouterVersion="1"/>
+                        <BusRouter Name="AuxSend2" Bypass="0" Gain="0" Destination="../../Aux2" PreFader="0" BusRouterVersion="1"/>
+                        <BusRouter Name="AuxSend3" Bypass="0" Gain="0" Destination="../../Aux3" PreFader="0" BusRouterVersion="1"/>
+                    </BusRouters>
+                    <Program Name="Program" Bypass="0" Gain="0.7079457" Pan="0" DisplayName="06 - Organ - Vintage" TransposeOctaves="0" TransposeSemiTones="0" OutputName="" Polyphony="16" NotePolyphony="0" ProgramPath="" LoopProgram="0" Streaming="1" BypassInsertFX="0">
+                        <Properties UIVisibilityState="PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4NCg0KPFVJVmlzaWJpbGl0eVN0YXRlPg0KICA8VkFMVUUgbmFtZT0ibWFpblZpZXdUYWIiIHZhbD0iRWRpdCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5QUk9HUkFNLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5QUk9HUkFNLm9wZW4iIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5QUk9HUkFNLnBhcmFtcy52aXNpYmxlIiB2YWw9IjAiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuUFJPR1JBTS5meC52aXNpYmxlIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuUFJPR1JBTS5ldmVudHMudmlzaWJsZSIgdmFsPSIwIi8+DQogIDxWQUxVRSBuYW1lPSJQcm9ncmFtRWRpdG9yLlBST0dSQU0ubW9kcy52aXNpYmxlIiB2YWw9IjAiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuUFJPR1JBTS5tYXBwZXJzLnZpc2libGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5QUk9HUkFNLkZYUy5zZWxlY3RlZE1vZHVsZSIgdmFsPSIzIi8+DQogIDxWQUxVRSBuYW1lPSJQcm9ncmFtRWRpdG9yLkxBWUVSKFMpLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5MQVlFUihTKS5vcGVuIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuTEFZRVIoUykucGFyYW1zLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5MQVlFUihTKS5meC52aXNpYmxlIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuTEFZRVIoUykuZXZlbnRzLnZpc2libGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5MQVlFUihTKS5tb2RzLnZpc2libGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5MQVlFUihTKS5GWFMuc2VsZWN0ZWRNb2R1bGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5LRVlHUk9VUChTKS52aXNpYmxlIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuS0VZR1JPVVAoUykub3BlbiIgdmFsPSIwIi8+DQogIDxWQUxVRSBuYW1lPSJQcm9ncmFtRWRpdG9yLktFWUdST1VQKFMpLnBhcmFtcy52aXNpYmxlIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuS0VZR1JPVVAoUykuZngudmlzaWJsZSIgdmFsPSIxIi8+DQogIDxWQUxVRSBuYW1lPSJQcm9ncmFtRWRpdG9yLktFWUdST1VQKFMpLm1vZHMudmlzaWJsZSIgdmFsPSIxIi8+DQogIDxWQUxVRSBuYW1lPSJQcm9ncmFtRWRpdG9yLktFWUdST1VQKFMpLk1PRFMuc2VsZWN0ZWRNb2R1bGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5PU0NJTExBVE9SKFMpLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5PU0NJTExBVE9SKFMpLm9wZW4iIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5PU0NJTExBVE9SKFMpLnBhcmFtcy52aXNpYmxlIiB2YWw9IjEiLz4NCiAgPFZBTFVFIG5hbWU9IlByb2dyYW1FZGl0b3IuT1NDSUxMQVRPUihTKS5PU0NTLnZpc2libGUiIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5NT0RVTEFUSU9OLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5NT0RVTEFUSU9OLm9wZW4iIHZhbD0iMCIvPg0KICA8VkFMVUUgbmFtZT0iTW9kdWxhdGlvblBhbmVsLk1PRFVMQVRJT04ubW9kLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5NQVBQSU5HLnZpc2libGUiIHZhbD0iMSIvPg0KICA8VkFMVUUgbmFtZT0iUHJvZ3JhbUVkaXRvci5NQVBQSU5HLm9wZW4iIHZhbD0iMCIvPg0KPC9VSVZpc2liaWxpdHlTdGF0ZT4NCg=="/>
+                        <ControlSignalSources/>
+                        <Inserts>
+                            <Gain Name="InsertFX1" Bypass="0" Volume="0.36352167"/>
+                            <Drive Name="InsertFX3" Bypass="0" DriveAmount="0.25040624" Mode="0" Oversampling="0"/>
+                            <Gain Name="InsertFX5" Bypass="0" Volume="0.79432815"/>
+                            <Rotary2 Name="InsertFX0" Bypass="0" HornAccelerationTime="1" HornDecelerationTime="0.5" DrumAccelerationTime="6.2800002" DrumDecelerationTime="2.5999999" TremoloSpeed="7.6695857" ChoraleSpeed="0.82209122" SpeedMode="0" Model="1" MicDistance="2" MicAngle="131.07376" AngleSkew="0" DistanceSkew="0" Drive="0.11142312" Order="3" Reflection="1" HornFilter="1" DrumFilter="1" DrumVolume="1" HornVolume="1" OutputGain="0.50118726" Radius="1" EnableCrossover="1" DrumHP="1" HornDirectivity="0" DrumDirectivity="5" ReverbType="0" DelayCompensation="1" HornLengthMod="1" BoxReverb="1" ReverbGain="0.29092187" EnableSaturation="1" SphericalDamp="1" EnablePreemphasis="1" PreemphasisDepth="0.34942189">
+                                <Connections>
+                                    <SignalConnection Name="SignalConnection 0" Ratio="1" Source="@MIDI CC 1" Destination="SpeedMode" Mapper="" ConnectionMode="0" Bypass="0" Inverted="0"/>
+                                </Connections>
+                                <Properties PresetPath="$Resource/resource/FactoryPresets/FX/Rotary/Organ/Stereorgan.preset"/>
+                            </Rotary2>
+                            <SparkVerb Name="InsertFX2" Bypass="0" ModDepth="9.6004105" ModRate="1" Diffusion="0.55800003" DiffusionStart="5" Width="1" RoomSize="49.999901" DecayTime="0.37670261" DecayLow="0.40000001" DecayHigh="0.2" FreqLow="250" FreqHigh="4562.2729" Shape="0" Mix="0.2004659" Quality="4" Mode="1" HiCut="1" LowCut="0" Rolloff="20000" DiffusionOnOff="1" PreDelay="0" MixMode="0" SparkVerbVersion="1">
+                                <Properties PresetPath="$Resource/resource/FactoryPresets/FX/02 - Reverberation/04 - SparkVerb/05 - Room/Hi Room.preset"/>
+                            </SparkVerb>
+                            <Maximizer Name="InsertFX4" Bypass="0" Threshold="0" Attack="0" Lookahead="2" Release="10" Ceiling="-0.1" Knee="0" ReleaseBlend="0.1" SlewRate="20"/>
+                        </Inserts>
+                        <Layers>
+                            <Layer Name="Layer 0" Bypass="0" Gain="1" Pan="0" Mute="0" MidiMute="0" Solo="0" DisplayName="Organ" OutputName="" LowKey="0" HighKey="127" CustomPolyphony="0" PlayMode="1" PortamentoTime="0.029999999" PortamentoCurve="0" PortamentoMode="0" NumVoicesPerNote="3" VelocityCurve="0" BypassInsertFX="0">
+                                <Properties Color="ff02b0ff"/>
+                                <ControlSignalSources/>
+                                <Inserts>
+                                    <Tilt Name="InsertFX0" Bypass="0" Freq="1000" Tilt="1.0757811"/>
+                                </Inserts>
+                                <BusRouters/>
+                                <Keygroups>
+                                    <Keygroup Name="Keygroup 0" Bypass="0" Gain="1" Pan="0" DisplayName="ORGAN" OutputName="" ExclusiveGroup="0" LowKey="0" HighKey="127" LowVelocity="1" HighVelocity="127" LowKeyFade="0" HighKeyFade="0" LowVelocityFade="0" HighVelocityFade="0" FadeCurve="2" TriggerMode="0" TriggerSync="0" TriggerRule="0" LatchTrigger="0" FXPostGain="0" BypassInsertFX="0">
+                                        <Connections>
+                                            <SignalConnection Name="AmpEnvMod" Ratio="1" Source="Amp. Env" Destination="Gain" Mapper="" ConnectionMode="0" Bypass="0" Inverted="0"/>
+                                        </Connections>
+                                        <ControlSignalSources>
+                                            <AnalogADSR Name="Amp. Env" Bypass="0" AttackTime="5.7347045" DecayTime="0.050000001" KeyToDecay="0" KeyToAttack="0" VelToDecay="0" Punch="0" VelToAttack="0" DynamicRange="0" SustainLevel="1" ReleaseTime="0.93289757" TriggerMode="0" InvertVelocity="0" AttackDecayMode="0" DisplayName="Amp. Env"/>
+                                        </ControlSignalSources>
+                                        <BusRouters/>
+                                        <Oscillators>
+                                            <Organ Name="Oscillator" Bypass="0" CoarseTune="0" FineTune="0" Gain="1" Pitch="0" NoteTracking="1" BaseNote="60" DisplayName="Oscillator 1" DrawbarGain0="6" DrawbarPan0="0" DrawbarGain1="3.4545455" DrawbarPan1="0" DrawbarGain2="8" DrawbarPan2="0" DrawbarGain3="7" DrawbarPan3="0" DrawbarGain4="3.4545455" DrawbarPan4="0" DrawbarGain5="3.2613637" DrawbarPan5="0" DrawbarGain6="1.2613636" DrawbarPan6="0" DrawbarGain7="6" DrawbarPan7="0.13600004" DrawbarGain8="5.2698865" DrawbarPan8="0" Percussion="1" FastPercussion="0" PercussionHarmonic="2">
+                                                <Connections>
+                                                    <SignalConnection Name="PitchBendMod" Ratio="2" Source="@PitchBend" Destination="Pitch" Mapper="" ConnectionMode="0" Bypass="0" Inverted="0"/>
+                                                </Connections>
+                                                <Properties PresetPath="$Resource/resource/FactoryPresets/Oscillator/Organ/Jazzy.preset"/>
+                                            </Organ>
+                                            <TextureOscillator Name="Oscillator 2" Bypass="0" SamplePath="" SamplePath2="$FalconResources.ufs/Samples/Textures/Static/Fuel Pump.wav" Width="0.62231249" Pitch1="0" Pitch2="14.303249" Gain1="8.5440006" Gain2="0" Pan1="0" Pan2="0" Mix="0.30378124" SampleStart="0" RandomStartDepth="0" Legato="0" Lowpass="22000" Highpass="185.12155" PlaybackMode1="0" PlaybackMode2="1" BPOnOff="0" Bandpass="331.13113" Bandwidth="0.57599998" PeakOnOff="0" PeakFreq="1000" PeakGain="0" PeakQ="1" CoarseTune="0" FineTune="0" Gain="0.35481343" Pitch="0" NoteTracking="0.25" BaseNote="60" DisplayName="Oscillator 2">
+                                                <Connections>
+                                                    <SignalConnection Name="PitchBendMod" Ratio="2" Source="@PitchBend" Destination="Pitch" Mapper="" ConnectionMode="0" Bypass="0" Inverted="0"/>
+                                                </Connections>
+                                                <Properties PresetPath=""/>
+                                            </TextureOscillator>
+                                        </Oscillators>
+                                    </Keygroup>
+                                </Keygroups>
+                            </Layer>
+                        </Layers>
+                    </Program>
+                </Part>
+            </Children>
+        </Synth>
+    </Engine>
+    <NeededFS Source="C:/ProgramData/UVI/Falcon/FalconResources.ufs"/>
+</UVI4>

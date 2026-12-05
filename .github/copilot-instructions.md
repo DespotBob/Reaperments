@@ -10,6 +10,20 @@ This repository holds custom scripts and plugins for the **REAPER** DAW, written
 
 Put new plugins in the folder matching their role, not in the repo root.
 
+## Cached JSFX reference
+
+- [docs/jsfx-reference.md](../docs/jsfx-reference.md) contains a concise offline
+  summary of the official references, with source links:
+  [structure and controls](../docs/jsfx-reference.md#structure-and-controls),
+  [language, functions and strings](../docs/jsfx-reference.md#language-and-functions),
+  [MIDI and buses](../docs/jsfx-reference.md#midi),
+  [host state, memory and persistence](../docs/jsfx-reference.md#host-state-memory-and-persistence),
+  [graphics and preprocessing](../docs/jsfx-reference.md#graphics-and-preprocessing),
+  and [ReaScript](../docs/jsfx-reference.md#reascript).
+- Consult the cache first; use the linked REAPER reference for complete API
+  details, version requirements, or changes newer than the cache date. Update
+  the cache and its date when refreshing it. It is not a full documentation copy.
+
 ## Build, test, lint
 
 There is no build, lint, test or packaging tooling. The author's local REAPER loads the `.jsfx` files directly from this repo, so edits take effect when the plugin is reloaded on a track (JSFX recompiles on load). Compile errors appear in the plugin window. Assets listed under `requires:` must exist under REAPER's `Data/` folder.

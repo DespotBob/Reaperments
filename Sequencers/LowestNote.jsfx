@@ -1,0 +1,174 @@
+desc: Lowest Note
+Version: 1.1
+tags: MIDI utility
+author: DespotBob
+changelog:
+  Add optional one-beat legato overlap.
+  Initial release.
+about:
+  Selects the lowest held note on MIDI bus 1.
+  Immediately switches as soon as a lower note is played.
+  On Release keeps the current note until it is released.
+  Legato overlaps the previous note for one quarter-note beat on transitions.
+  Notes on all channels compete; the selected note keeps its channel and velocity.
+  Other MIDI events and MIDI buses pass through.
+
+slider1:0<0,1,1{Immediately,On Release}>Behaviour
+slider2:0<0,1,1{Off,On}>Legato
+
+in_pin:none
+out_pin:none
+
+@init
+ext_noinit = 1;
+held = 0;
+velocity = 2048;
+pending_key = 4096;
+pending_due = 6144;
+pending_count = 0;
+beat_clock = 0;
+active = -1;
+last_mode = slider1;
+last_legato = slider2;
+was_playing = 0;
+
+function note_off(offset, key)
+(
+  midisend(offset, $x80 | (key % 16), floor(key / 16), 0);
+);
+
+function remove_pending(i)
+(
+  pending_count -= 1;
+  pending_key[i] = pending_key[pending_count];
+  pending_due[i] = pending_due[pending_count];
+);
+
+function clear_pending(offset, channel) local(i, key)
+(
+  i = 0;
+  while (i < pending_count) (
+    key = pending_key[i];
+    channel < 0 || key % 16 === channel ? (
+      note_off(offset, key);
+      remove_pending(i);
+    ) : (
+      i += 1;
+    );
+  );
+);
+
+function release_due(offset) local(i, earliest, due, at)
+(
+  due = beat_clock + offset * beat_rate;
+  earliest = 0;
+  while (earliest >= 0) (
+    earliest = -1;
+    i = 0;
+    loop(pending_count,
+      pending_due[i] <= due && (earliest < 0 || pending_due[i] < pending_due[earliest]) ? earliest = i;
+      i += 1;
+    );
+    earliest >= 0 ? (
+      at = max(0, min(offset, ceil((pending_due[earliest] - beat_clock) / beat_rate)));
+      note_off(at, pending_key[earliest]);
+      remove_pending(earliest);
+    );
+  );
+);
+
+function update_note(offset) local(i, next, pitch)
+(
+  next = -1;
+  active >= 0 && held[active] > 0 && slider1 === 1 ? (
+    next = active;
+  ) : (
+    i = 0;
+    while (i < 2048 && next < 0) (
+      held[i] > 0 ? next = i;
+      i += 1;
+    );
+    next >= 0 && active >= 0 && held[active] > 0 ? (
+      pitch = floor(next / 16);
+      floor(active / 16) === pitch ? next = active;
+    );
+  );
+  next !== active ? (
+    next >= 0 ? (
+      i = 0;
+      while (i < pending_count) (
+        pending_key[i] === next ? (
+          note_off(offset, next);
+          remove_pending(i);
+        ) : (
+          i += 1;
+        );
+      );
+    );
+    slider2 === 1 && active >= 0 && next >= 0 ? (
+      midisend(offset, $x90 | (next % 16), floor(next / 16), velocity[next]);
+      pending_key[pending_count] = active;
+      pending_due[pending_count] = beat_clock + offset * beat_rate + 1;
+      pending_count += 1;
+    ) : (
+      active >= 0 ? note_off(offset, active);
+      next >= 0 ? midisend(offset, $x90 | (next % 16), floor(next / 16), velocity[next]);
+    );
+    active = next;
+  );
+);
+
+@block
+beat_rate = tempo / (60 * srate);
+release_due(0);
+playing = play_state & 1;
+was_playing && !playing ? (
+  active >= 0 ? note_off(0, active);
+  clear_pending(0, -1);
+  active = -1;
+  memset(held, 0, 2048);
+);
+was_playing = playing;
+
+slider2 !== last_legato ? (
+  last_legato = slider2;
+  slider2 === 0 ? clear_pending(0, -1);
+);
+
+slider1 !== last_mode ? (
+  last_mode = slider1;
+  update_note(0);
+);
+
+while (midirecv(offset, msg1, msg2, msg3)) (
+  release_due(offset);
+  status = msg1 & $xF0;
+  channel = msg1 & $x0F;
+  status === $x90 && msg3 > 0 ? (
+    index = msg2 * 16 + channel;
+    held[index] += 1;
+    velocity[index] = msg3;
+    update_note(offset);
+  ) : status === $x80 || (status === $x90 && msg3 === 0) ? (
+    index = msg2 * 16 + channel;
+    held[index] > 0 ? held[index] -= 1;
+    update_note(offset);
+  ) : status === $xB0 && (msg2 === 120 || msg2 === 123) ? (
+    active >= 0 && active % 16 === channel ? (
+      note_off(offset, active);
+      active = -1;
+    );
+    clear_pending(offset, channel);
+    i = 0;
+    loop(128,
+      held[i * 16 + channel] = 0;
+      i += 1;
+    );
+    midisend(offset, msg1, msg2, msg3);
+    update_note(offset);
+  ) : (
+    midisend(offset, msg1, msg2, msg3);
+  );
+);
+release_due(samplesblock - 1);
+beat_clock += samplesblock * beat_rate;
