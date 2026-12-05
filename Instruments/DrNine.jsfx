@@ -1,8 +1,30 @@
-Version: 1.0
-desc: Dr. Rob Drum Synthesizer (9W9 port) by chmaha
+Version: 1.19
+desc: Dr. Rob Drum
 tags: instrument
 author: chmaha
 changelog:
+  Loop keys now play the pattern while held when the sequencer is off, so it can be played by hand.
+  Loop keys E, F and G now play 1, 2 and 3 Loop Boundaries of steps.
+  Added configurable Current Bar loop boundaries and aligned them to the playing step.
+  Fixed Current Bar loops to use the beginning of the current four-beat bar.
+  Fixed Current Beat loop start to use the current pattern step.
+  Matched sequencer range markers to the width and colors of their columns.
+  Swapped the Loop On and Loop Off controls on the Behaviour page.
+  Added sequencer range highlights above the accent row.
+  Fixed loop-on bar timing to use four-beat boundaries and the current pattern position.
+  Added configurable loop-key start timing.
+  Added configurable loop-key release behaviour.
+  Renamed the sequencer page-follow control to Follow Keys.
+  Added a selectable MIDI output channel for the sequencer.
+  Added a Behaviour page for sequencer Follow and MIDI Out settings.
+  Corrected sequencer MIDI note-off timing.
+  Added a Follow toggle for the currently playing pattern.
+  Made the on-screen MIDI keyboard playable with the mouse.
+  Expanded the held loop keys to 1, 2, 4, 8 and 12 steps.
+  Loop keys now apply only while held.
+  Corrected loop key timing to count sequencer steps and added an active-key indicator.
+  Added light-red MIDI keyboard keys for 2, 4 and 8 step sequence loops.
+  Added a live MIDI keyboard with color-coded drum and pattern keys.
   Initial release.
 about:
   TR-909 style drum machine: circuit-modelled kick, snare, toms, rim shot and hand clap,
@@ -131,6 +153,10 @@ slider110:0<-100,100,1>-CH Pan
 slider111:0<-100,100,1>-OH Pan
 slider112:0<-100,100,1>-RD Pan
 slider113:0<-100,100,1>-CY Pan
+slider114:9<0,15,1{1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>-Sequencer MIDI Output Channel
+slider115:2<0,2,1{Continue,Hard Restart,Rejoin}>-Sequencer Loop Off
+slider116:0<0,2,1{Start of Sequence,Current Beat,Current Bar}>-Sequencer Loop On
+slider117:1<0,4,1{3,4,5,6,7}>-Sequencer Loop Boundary
 
 options:no_meter gmem=DrNine
 config: outs "Outputs -preserve-config" 2 2="2 (stereo)" 11="11 (multi-out)"
@@ -680,6 +706,8 @@ function engine_init() local(i, n)
   smA = alloc(64); smT = alloc(64);
   pat_key_base = 84;
   pat_key_state = alloc(256);
+  piano_key_state = alloc(2048);
+  piano_key_hit_time = alloc(2048);
   memset(pan_l, 1, 11); memset(pan_r, 1, 11); memset(pt_l, 1, 11); memset(pt_r, 1, 11);
 
   bd[6] = 0.2; bd[7] = 1; bd[5] = 2500;
@@ -914,6 +942,118 @@ function voice_note(w)
   );
 );
 
+function seq_loop_key(n)
+(
+  n === 72 ? 1 : n === 74 ? 2 : n === 76 ? seq_loop_boundary : n === 77 ? 2 * seq_loop_boundary : n === 79 ? 3 * seq_loop_boundary : 0;
+);
+
+function held_loop_steps() local(n, ch, steps, result)
+(
+  result = 0; n = 72;
+  loop(8,
+    steps = seq_loop_key(n);
+    steps > 0 ? (
+      piano_mouse_audio_note === n && (chan_sel === 0 || piano_mouse_channel === chan_sel - 1) ? result = steps;
+      ch = 0;
+      loop(16,
+        (chan_sel === 0 || ch === chan_sel - 1) && piano_key_state[ch * 128 + n] ? result = steps;
+        ch += 1;
+      );
+    );
+    n += 1;
+  );
+  result;
+);
+
+function queue_loop_change(off) local(steps)
+(
+  steps = held_loop_steps();
+  steps !== loop_input_steps ? (
+    loop_input_steps = steps;
+    loop_n > 0 && loopq[(loop_n - 1) * 2] === off ? loopq[(loop_n - 1) * 2 + 1] = steps :
+    loop_n < 30000 ? (
+      loopq[loop_n * 2] = off; loopq[loop_n * 2 + 1] = steps; loop_n += 1;
+    ) : loop_overflow = 1;
+  );
+);
+
+function seq_step_beats(p)
+(
+  pscl[p] === 0 ? 0.25 : pscl[p] === 1 ? 1 / 6 : pscl[p] === 2 ? 0.5 : pscl[p] === 3 ? 1 / 3 : 0.125;
+);
+
+function seq_grid_step(g, data_len) local(L, pos, s, step)
+(
+  L = seq_active_loop > 0 ? seq_active_loop : data_len;
+  pos = g + seq_phase;
+  s = pos - floor(pos / L) * L;
+  step = s + (seq_active_loop > 0 ? seq_loop_base : 0);
+  step - floor(step / data_len) * data_len;
+);
+
+function seq_loop_position(at_bp) local(sb, d, data_len, g, step)
+(
+  sb = seq_step_beats(pat_cur);
+  d = seq_shuf / 48 * (sb / 0.25);
+  data_len = max(1, plen[pat_cur]);
+  g = floor((at_bp + 0.000000001) / sb);
+  step = seq_grid_step(g, data_len);
+  // An odd step may not have sounded yet when shuffle delays it.
+  at_bp + 0.000000001 < g * sb + (step & 1 ? d : 0) ? (
+    g -= 1;
+    step = seq_grid_step(g, data_len);
+  );
+  seq_loop_input_grid = g;
+  seq_loop_input_step = step;
+);
+
+function set_loop_steps(steps, at_bp)
+(
+  steps > 0 ? (
+    seq_held_loop === 0 ? (
+      seq_loop_on === 2 ? seq_loop_position(at_bp);
+      seq_rejoin_phase = seq_phase;
+      seq_loop_pending = 0;
+      seq_loop_is_bar = seq_loop_on === 2;
+      seq_loop_on === 0 ? (
+        seq_loop_start_pending = 0;
+        seq_loop_base = 0;
+        seq_active_loop = steps;
+      ) : (
+        seq_active_loop = 0;
+        seq_loop_start_pending = steps;
+        seq_loop_start_mode = seq_loop_on;
+        seq_loop_start_at = at_bp;
+        seq_loop_on === 2 ? (
+          seq_loop_bar_sb = seq_step_beats(pat_cur);
+          seq_loop_base = floor(seq_loop_input_step / seq_loop_boundary) * seq_loop_boundary;
+          seq_loop_bar_end = max(1, plen[pat_cur]);
+          seq_loop_start_pending = min(steps, seq_loop_bar_end - seq_loop_base);
+          seq_loop_start_at = (seq_loop_input_grid + max(1, seq_loop_base + seq_loop_start_pending - seq_loop_input_step)) * seq_loop_bar_sb;
+        );
+      );
+    ) : seq_loop_start_pending > 0 ? (
+      seq_loop_start_pending = seq_loop_is_bar ? min(steps, seq_loop_bar_end - seq_loop_base) : steps;
+      seq_loop_is_bar ? (
+        seq_loop_position(at_bp);
+        seq_loop_start_at = (seq_loop_input_grid + max(1, seq_loop_base + seq_loop_start_pending - seq_loop_input_step)) * seq_loop_bar_sb;
+      );
+    ) :
+      ( seq_active_loop = seq_loop_is_bar ? min(steps, seq_loop_bar_end - seq_loop_base) : steps; seq_loop_pending = 0; );
+  ) : seq_held_loop > 0 ? (
+    seq_loop_start_pending > 0 ? (
+      seq_loop_start_pending = 0;
+      seq_active_loop = 0;
+      seq_loop_pending = 0;
+    ) : (
+      seq_loop_off === 0 ? seq_loop_pending = 1 :
+      seq_loop_off === 1 ? seq_loop_pending = 2 :
+      ( seq_phase = seq_rejoin_phase; seq_active_loop = 0; seq_loop_pending = 0; );
+    );
+  );
+  seq_held_loop = steps;
+);
+
 function pat_row(p, r, str) local(i)
 (
   i = 0;
@@ -943,50 +1083,89 @@ function seq_factory() local(p)
 function seq_hit(c, off, acc) local(w, n)
 (
   w = col_trig(c);
-  sq_n < 1000 ? ( sq[sq_n * 3] = off; sq[sq_n * 3 + 1] = w; sq[sq_n * 3 + 2] = acc ? 127 : 100; sq_n += 1; );
-  seq_mout ? (
-    n = voice_note(w);
-    midisend(off, 0x99, n, acc ? 127 : 100);
-    no_n < 64 ? ( noq[no_n * 2] = n; noq[no_n * 2 + 1] = off + nl_len; no_n += 1; );
+  sq_n < 1000 ? (
+    sq[sq_n * 3] = off; sq[sq_n * 3 + 1] = w; sq[sq_n * 3 + 2] = acc ? 127 : 100; sq_n += 1;
+    seq_mout ? (
+      noq[w * 2] > 0 ? midisend(min(off, noq[w * 2 + 1]), 0x80 | noq[22 + w], noq[w * 2] - 1, 0);
+      n = voice_note(w);
+      midisend(off, 0x90 | seq_out_ch, n, acc ? 127 : 100);
+      noq[w * 2] = n + 1;
+      noq[w * 2 + 1] = off + nl_len;
+      noq[22 + w] = seq_out_ch;
+    );
   );
 );
 
-function seq_block(bp, prev) local(spb, be, sb, d, g, s, t, L, base, off, c, acc)
+function seq_block(bp, prev, from, until) local(spb, be, sb, d, g, pos, s, step, data_len, t, L, base, off, c, acc, release, start_off, start_step)
 (
   spb = (srate * 60) / tempo;
-  be = bp + samplesblock / spb;
-  !seq_run ? ( seq_run = 1; pat_cur = seq_sel; );
-  sb = pscl[pat_cur] === 0 ? 0.25 : pscl[pat_cur] === 1 ? 1 / 6 : pscl[pat_cur] === 2 ? 0.5 : pscl[pat_cur] === 3 ? 1 / 3 : 0.125;
+  be = bp + until / spb;
+  sb = seq_step_beats(pat_cur);
   d = seq_shuf / 48 * (sb / 0.25);
-  nl_len = floor(spb * sb * 0.5);
-  g = floor((bp - d) / sb) - 1;
+  nl_len = max(1, floor(spb * sb * 0.5));
+  g = floor((bp + from / spb - d) / sb) - 1;
   while (g * sb < be + sb) (
     L = max(1, plen[pat_cur]);
-    s = g - floor(g / L) * L;
-    t = g * sb + (s & 1 ? d : 0);
+    seq_active_loop > 0 ? L = seq_active_loop;
+    pos = g + seq_phase;
+    s = pos - floor(pos / L) * L;
+    data_len = max(1, plen[pat_cur]);
+    step = s + (seq_active_loop > 0 ? seq_loop_base : 0);
+    step -= floor(step / data_len) * data_len;
+    start_step = seq_loop_start_mode === 2 ? seq_loop_base : step;
+    start_off = floor((g * sb + (start_step & 1 ? d : 0) - bp) * spb + 0.0001);
+    seq_loop_start_pending > 0 && g * sb + (start_step & 1 ? d : 0) + 0.000000001 >= seq_loop_start_at &&
+      start_off >= from && start_off < until && !prev_end ? (
+      seq_loop_start_mode === 1 ? seq_loop_base = step;
+      seq_phase = -g;
+      seq_active_loop = seq_loop_start_pending;
+      seq_loop_start_pending = 0;
+      seq_loop_pending = 0;
+      L = seq_active_loop;
+      pos = g + seq_phase;
+      s = pos - floor(pos / L) * L;
+      step = seq_loop_base;
+    );
+    release = seq_loop_pending === 2 || (seq_loop_pending === 1 && s === 0);
+    t = g * sb + (step & 1 ? d : 0);
     off = floor((t - bp) * spb + 0.0001);
-    prev && !prev_loop && g >= L && off >= 0 && off < samplesblock ? prev_end = 1 :
-    off >= 0 && off < samplesblock ? (
+    prev && !prev_loop && g >= L && off >= from && off < until && !seq_loop_pending ? prev_end = 1 :
+    off >= from && off < until && !prev_end ? (
+      release ? (
+        seq_phase = seq_loop_pending === 2 ? -g : seq_loop_base + L - g;
+        seq_active_loop = 0; seq_loop_pending = 0;
+        pos = g + seq_phase;
+        s = pos - floor(pos / data_len) * data_len;
+        step = s;
+      );
       s === 0 && pat_cur !== seq_sel ? (
         pat_cur = seq_sel;
         L = max(1, plen[pat_cur]);
-        s = g - floor(g / L) * L;
+        seq_active_loop > 0 ? L = seq_active_loop;
+        s = pos - floor(pos / L) * L;
+        data_len = max(1, plen[pat_cur]);
+        step = s + (seq_active_loop > 0 ? seq_loop_base : 0);
+        step -= floor(step / data_len) * data_len;
       );
       base = pat_cur * 192;
-      acc = seqm[base + 176 + s];
+      acc = seqm[base + 176 + step];
       c = 0;
-      loop(11, seqm[base + c * 16 + s] ? seq_hit(c, off, acc); c += 1; );
-      seq_step = s; seq_pat = pat_cur;
+      loop(11, seqm[base + c * 16 + step] ? seq_hit(c, off, acc); c += 1; );
+      seq_step = step; seq_pat = pat_cur;
     );
     g += 1;
   );
 );
 
 engine_init();
-seqm = 7900000; plen = seqm + 3072; pscl = plen + 16; sq = 7980000; noq = 7985000; clip = 7910000;
+seqm = 7900000; plen = seqm + 3072; pscl = plen + 16; sq = 7980000; noq = 7985000; clip = 7910000; loopq = 7920000;
 seq_magic !== 90909 ? ( seq_magic = 90909; seq_factory(); );
 seq_step = -1;
 prev_loop = 1; prev_on = 0;
+seq_loop_steps = 0;
+seq_loop_start_pending = 0;
+loop_overflow = 0;
+piano_mouse_note = piano_mouse_audio_note = -1;
 function apply_params()
 (
 bd[0] = 6.0 + (32.0 - 6.0) * (slider1 / 127);
@@ -1089,6 +1268,10 @@ seq_sel = slider99;
 seq_on = slider100;
 seq_shuf = slider101;
 seq_mout = slider102;
+seq_out_ch = max(0, min(15, floor(slider114 + 0.5)));
+seq_loop_off = slider115;
+seq_loop_on = slider116;
+seq_loop_boundary = slider117 + 3;
 pan_apply();
 set_filters();
 );
@@ -1138,23 +1321,40 @@ pan_st = 0;
 ii = 0; loop(11, (pan_l[ii] !== 1 || pan_r[ii] !== 1 || pt_l[ii] !== 1 || pt_r[ii] !== 1) ? pan_st = 1; ii += 1; );
 tempo > 20 && tempo !== last_bpm ? ( last_bpm = tempo; dl_bpm = tempo; dly_retime(); );
 ev_n = 0; ev_i = 0; ev_pos = 0; sq_n = 0; sq_i = 0;
-i = 0;
-while (i < no_n) (
-  noq[i * 2 + 1] < samplesblock ? (
-    midisend(max(0, noq[i * 2 + 1]), 0x89, noq[i * 2], 0);
-    no_n -= 1; noq[i * 2] = noq[no_n * 2]; noq[i * 2 + 1] = noq[no_n * 2 + 1];
-  ) : ( noq[i * 2 + 1] -= samplesblock; i += 1; );
-);
 while (gq_r != gq_w) (
   evq[ev_n * 3] = 0; evq[ev_n * 3 + 1] = gq[gq_r * 2]; evq[ev_n * 3 + 2] = gq[gq_r * 2 + 1];
   ev_n += 1; gq_r = (gq_r + 1) & 63;
 );
+loop_input_steps = held_loop_steps(); loop_initial_steps = loop_input_steps;
+loop_n = 0;
+piano_mouse_note !== piano_mouse_audio_note ? (
+  piano_mouse_audio_note >= 0 ? midisend(0, 0x80 | piano_mouse_channel, piano_mouse_audio_note, 0);
+  piano_mouse_audio_note = piano_mouse_note;
+  piano_mouse_audio_note >= 0 ? (
+    piano_mouse_channel = max(0, chan_sel - 1);
+    piano_mouse_hit_note = piano_mouse_audio_note; piano_mouse_hit_time = time_precise();
+    midisend(0, 0x90 | piano_mouse_channel, piano_mouse_audio_note, 100);
+    w = note_voice(piano_mouse_audio_note);
+    w >= 0 && ev_n < 1000 ? ( evq[ev_n * 3] = 0; evq[ev_n * 3 + 1] = w; evq[ev_n * 3 + 2] = 100; ev_n += 1; );
+  );
+);
+queue_loop_change(0);
 while (midirecv(mofs, m1, m2, m3)) (
   midi_status = m1 & 240; midi_chan = m1 & 15;
+  (midi_status === 144 || midi_status === 128) ? (
+    piano_key_state[midi_chan * 128 + m2] = midi_status === 144 && m3 > 0 ? 1 : 0;
+    midi_status === 144 && m3 > 0 ? piano_key_hit_time[midi_chan * 128 + m2] = time_precise();
+  );
   (midi_status === 144 || midi_status === 128) && m2 >= pat_key_base && m2 < pat_key_base + 16 ? (
     pat_key_state[(m2 - pat_key_base) * 16 + midi_chan] = midi_status === 144 && m3 > 0 ? 1 : 0;
   );
   midi_status === 176 && (m2 === 120 || m2 === 123) ? (
+    piano_i = 0;
+    loop(128,
+      piano_key_state[midi_chan * 128 + piano_i] = 0;
+      piano_key_hit_time[midi_chan * 128 + piano_i] = 0;
+      piano_i += 1;
+    );
     pat_i = 0;
     loop(16, pat_key_state[pat_i * 16 + midi_chan] = 0; pat_i += 1; );
   );
@@ -1162,11 +1362,14 @@ while (midirecv(mofs, m1, m2, m3)) (
     w = note_voice(m2);
     w >= 0 && ev_n < 1000 ? ( evq[ev_n * 3] = mofs; evq[ev_n * 3 + 1] = w; evq[ev_n * 3 + 2] = m3; ev_n += 1; );
   );
+  (((midi_status === 144 || midi_status === 128) && seq_loop_key(m2) > 0) ||
+    (midi_status === 176 && (m2 === 120 || m2 === 123))) ? queue_loop_change(mofs);
   midisend(mofs, m1, m2, m3);
 );
+seq_loop_steps = loop_input_steps;
 pat_key_pattern = -1; pat_i = 0;
 loop(16,
-  pat_key_held = 0; pat_ch = 0;
+  pat_key_held = piano_mouse_audio_note === pat_key_base + pat_i && (chan_sel === 0 || piano_mouse_channel === chan_sel - 1); pat_ch = 0;
   loop(16,
     (chan_sel === 0 || pat_ch === chan_sel - 1) && pat_key_state[pat_i * 16 + pat_ch] ? pat_key_held = 1;
     pat_ch += 1;
@@ -1180,15 +1383,46 @@ prev_req ? (
   prev_req = 0;
   play_state === 0 ? ( prev_on = !prev_on; prev_bp = 0; seq_run = 0; );
 );
-mode = seq_on && (play_state & 1) ? 1 : prev_on ? 2 : 0;
-mode !== last_mode ? ( seq_run = 0; last_mode = mode; );
-mode === 1 ? seq_block(beat_position, 0) :
-mode === 2 ? (
-  prev_end = 0;
-  seq_block(prev_bp, 1);
-  prev_bp += samplesblock / ((srate * 60) / tempo);
-  prev_end ? ( prev_on = 0; seq_step = -1; );
+pat_key_preview = pat_key_pattern >= 0 && play_state === 0;
+mode = seq_on && (play_state & 1) ? 1 : (prev_on || pat_key_preview) ? 2 : loop_input_steps > 0 ? 3 : 0;
+mode !== last_mode ? (
+  seq_run = 0;
+  mode >= 2 ? prev_bp = 0;
+  last_mode = mode;
+);
+prev_end = 0;
+mode > 0 ? (
+  !seq_run ? (
+   seq_run = 1; pat_cur = seq_sel; seq_phase = 0; seq_rejoin_phase = 0;
+   seq_held_loop = 0; seq_active_loop = 0; seq_loop_pending = 0; seq_loop_start_pending = 0; seq_loop_base = 0;
+  );
+  seq_bp = mode === 1 || (mode === 3 && (play_state & 1)) ? beat_position : prev_bp;
+  seq_prev = mode === 2 && !pat_key_preview;
+  seq_held_loop !== loop_initial_steps ? set_loop_steps(loop_initial_steps, seq_bp);
+  loop_i = 0; loop_from = 0;
+  loop(loop_n,
+    loop_to = loopq[loop_i * 2];
+    loop_to > loop_from ? seq_block(seq_bp, seq_prev, loop_from, loop_to);
+   set_loop_steps(loopq[loop_i * 2 + 1], seq_bp + loop_to / ((srate * 60) / tempo));
+    loop_from = loop_to; loop_i += 1;
+  );
+  loop_from < samplesblock ? seq_block(seq_bp, seq_prev, loop_from, samplesblock);
+  loop_overflow && seq_held_loop !== loop_input_steps ? set_loop_steps(loop_input_steps, seq_bp + samplesblock / ((srate * 60) / tempo));
+  mode >= 2 && !(mode === 3 && (play_state & 1)) ? (
+    prev_bp += samplesblock / ((srate * 60) / tempo);
+    prev_end ? ( prev_on = 0; seq_step = -1; );
+  );
 ) : ( seq_run = 0; seq_step = -1; pat_cur = seq_sel; );
+i = 0;
+loop(11,
+  noq[i * 2] > 0 ? (
+    noq[i * 2 + 1] < samplesblock ? (
+      midisend(noq[i * 2 + 1], 0x80 | noq[22 + i], noq[i * 2] - 1, 0);
+      noq[i * 2] = 0;
+    ) : noq[i * 2 + 1] -= samplesblock;
+  );
+  i += 1;
+);
 
 @sample
 
@@ -1214,9 +1448,9 @@ file_var(0, ser_v);
 file_mem(0, seqm, 3104);
 file_avail(0) >= 0 ? seq_magic = 90909;
 
-@gfx 1000 600
+@gfx 1000 690
 
-W0 = 1000; H0 = 600;
+W0 = 1000; H0 = 690;
 z = max(0.4, min(gfx_w / W0, gfx_h / H0));
 ox = floor((gfx_w - W0 * z) * 0.5);
 oy = floor((gfx_h - H0 * z) * 0.5);
@@ -1224,6 +1458,10 @@ now = time_precise();
 
 function automate(s, e)
 (
+s == 114 ? slider_automate(slider114, e) :
+s == 115 ? slider_automate(slider115, e) :
+s == 116 ? slider_automate(slider116, e) :
+s == 117 ? slider_automate(slider117, e) :
 <?
   max_sliders > 113 ? printf("slider_automate(2^(s-1),e);") :
     loop(i = 1; 113,
@@ -1234,7 +1472,7 @@ function automate(s, e)
 );
 
 function is_enum(i) (
-  i == 7 || i == 13 || i == 21 || i == 29 || i == 37 || i == 43 || i == 50 || i == 57 || i == 64 || i == 71 || i == 78 || i == 82 || i == 92 || i == 97 || i == 98 || i == 99 || i == 100 || i == 101 || i == 102;
+  i == 7 || i == 13 || i == 21 || i == 29 || i == 37 || i == 43 || i == 50 || i == 57 || i == 64 || i == 71 || i == 78 || i == 82 || i == 92 || i == 97 || i == 98 || i == 99 || i == 100 || i == 101 || i == 102 || i == 114 || i == 115 || i == 116 || i == 117;
 );
 
 function sl_name(i) (
@@ -1351,6 +1589,10 @@ function sl_name(i) (
   i == 111 ? "OH Pan" :
   i == 112 ? "RD Pan" :
   i == 113 ? "CY Pan" :
+  i == 114 ? "Sequencer MIDI Output Channel" :
+  i == 115 ? "Sequencer Loop Off" :
+  i == 116 ? "Sequencer Loop On" :
+  i == 117 ? "Sequencer Loop Boundary" :
   ""
 );
 
@@ -1506,7 +1748,13 @@ function enum_name(i, v, str) local(n) (
     strcpy(str, v ? "ON" : "OFF");
   ) : (i == S_SHUF) ? (
     sprintf(str, "%d", v);
-  ) : (i == S_PAT) ? (
+  ) : (i == S_LOOP_OFF) ? (
+    strcpy(str, v == 0 ? "CONTINUE" : v == 1 ? "HARD RESTART" : "REJOIN");
+  ) : (i == S_LOOP_ON) ? (
+    strcpy(str, v == 0 ? "START OF SEQUENCE" : v == 1 ? "CURRENT BEAT" : "CURRENT BAR");
+  ) : (i == S_LOOP_BOUNDARY) ? (
+    sprintf(str, "%d", v + 3);
+  ) : (i == S_PAT || i == S_OUT_CHAN) ? (
     sprintf(str, "%d", v + 1);
   ) : (
     strcpy(str, v == 0 ? "DIODE" : v == 1 ? "CLIP" : v == 2 ? "SAT" : v == 3 ? "BFZ" : v == 4 ? "PDIST" : v == 5 ? "FOLD" : "CRUSH");
@@ -1555,9 +1803,10 @@ function note_name(n, str) local(pc) (
   sprintf(str, "%s%d", pc == 0 ? "C" : pc == 1 ? "C#" : pc == 2 ? "D" : pc == 3 ? "D#" : pc == 4 ? "E" : pc == 5 ? "F" :
                        pc == 6 ? "F#" : pc == 7 ? "G" : pc == 8 ? "G#" : pc == 9 ? "A" : pc == 10 ? "A#" : "B", floor(n / 12) - 1);
 );
-function grp_col(i) (
-  i < 4 ? ( gr = 0.86; gg = 0.24; gb = 0.13; ) : i < 8 ? ( gr = 0.95; gg = 0.52; gb = 0.14; ) :
-  i < 12 ? ( gr = 0.96; gg = 0.82; gb = 0.30; ) : ( gr = 0.93; gg = 0.91; gb = 0.84; );
+function grp_col(i) local(g) (
+  g = floor(i / seq_loop_boundary) % 4;
+  g === 0 ? ( gr = 0.86; gg = 0.24; gb = 0.13; ) : g === 1 ? ( gr = 0.95; gg = 0.52; gb = 0.14; ) :
+  g === 2 ? ( gr = 0.96; gg = 0.82; gb = 0.30; ) : ( gr = 0.93; gg = 0.91; gb = 0.84; );
 );
 
 function pair(cx, y, a, la, b, lb) (
@@ -1682,6 +1931,29 @@ function fx_page() (
   text_l("DELAY TIME FOLLOWS THE PROJECT TEMPO. EVERY VOICE EXCEPT THE KICK HAS REVERB AND DELAY SENDS ON THE KIT PAGE.", 40, 400);
 );
 
+function behaviour_page() (
+  group(40, 72, 920, "SEQUENCER");
+  font(8.5, 'b'); gfx_set(0.12, 0.12, 0.13, 1); text_c("PAGE", 95, 121);
+  btn(50, 135, 90, 20, "FOLLOW KEYS", follow) ? follow = !follow;
+  chip(170, 135, 90, S_MOUT, "MIDI OUT");
+  chip(290, 135, 90, S_OUT_CHAN, "OUTPUT CH");
+  chip(550, 135, 110, S_LOOP_OFF, "LOOP OFF");
+  chip(410, 135, 110, S_LOOP_ON, "LOOP ON");
+  chip(690, 135, 110, S_LOOP_BOUNDARY, "LOOP BOUNDARY");
+  hit(410, 135, 110, 20) ? ( tip_on = 1; tip_x = 465; tip_y = 160;
+    #tip = "Start of Sequence keeps the current behaviour.";
+    #tip2 = "Current Beat starts at the next step; Current Bar uses the current loop boundary."; );
+  hit(690, 135, 110, 20) ? ( tip_on = 1; tip_x = 745; tip_y = 160;
+    #tip = "Current Bar groups the pattern into 3 to 7 sequencer steps.";
+    #tip2 = "Loops start at their group and may run past it, up to the pattern end."; );
+  hit(170, 135, 90, 20) ? ( tip_on = 1; tip_x = 215; tip_y = 160;
+    #tip = "Sends the pattern's notes as MIDI on the selected output channel."; #tip2 = "To record them, set the track's record mode to Record: output (MIDI)."; );
+  loop_overflow ? (
+    font(9, 'b'); gfx_set(0.75, 0.1, 0.1, 1);
+    text_l("LOOP KEY EVENT BUFFER OVERFLOW", 50, 190);
+  );
+);
+
 function seq_toggle(x, y, w, h) local(QX, QY, QW, QH, hov, on, tw, th) (
   QX = sx(x); QY = sy(y); QW = w * z; QH = h * z;
   on = slider(S_SEQON);
@@ -1740,7 +2012,7 @@ function tip_below(x, y, str, str2) local(tw, th, tw2, bx, by, bw, bh, two) (
 function pat_has(p) local(k, r) ( r = 0; k = 0; loop(192, seqm[p * 192 + k] ? r = 1; k += 1; ); r; );
 
 function pat_page() local(p, x, y, r, s, QX, QY, QW, QH, on, base, L, hov, pl, sel, k, v, cw, sh) (
-  p = slider(S_PAT);
+  p = follow && seq_step >= 0 ? seq_pat : slider(S_PAT);
   base = p * 192;
   L = plen[p];
   font(8.5, 'b'); gfx_set(0.12, 0.12, 0.13, 1); text_l("PATTERN", 16, 60);
@@ -1767,9 +2039,6 @@ function pat_page() local(p, x, y, r, s, QX, QY, QW, QH, on, base, L, hov, pl, s
     sel > 0 ? ( pscl[p] = sel - 1; sliderchange(-1); );
   );
   chip(572, 76, 40, S_SHUF, "SHUFFLE");
-  chip(620, 76, 58, S_MOUT, "MIDI OUT");
-  hit(620, 76, 58, 20) ? ( tip_on = 1; tip_x = 649; tip_y = 100;
-    #tip = "Sends the pattern's notes as MIDI (channel 10)."; #tip2 = "To record them, set the track's record mode to Record: output (MIDI)."; );
   font(8.5, 'b'); gfx_set(0.12, 0.12, 0.13, 1); text_c("PREVIEW", 737, 60);
   play_btn(688, 76, 58, 20);
   btn(750, 76, 38, 20, "LOOP", prev_loop) ? prev_loop = !prev_loop;
@@ -1790,6 +2059,16 @@ function pat_page() local(p, x, y, r, s, QX, QY, QW, QH, on, base, L, hov, pl, s
     );
   );
   cw = 54;
+  s = 0;
+  loop(16,
+    s < L && (seq_step < 0 || p !== seq_pat || seq_active_loop <= 0 ||
+      s - seq_loop_base - floor((s - seq_loop_base) / L) * L < seq_active_loop) ? (
+      grp_col(s);
+      gfx_set(gr, gg, gb, 1);
+      box(124 + s * cw, 107, cw - 5, 2);
+    );
+    s += 1;
+  );
   r = 0;
   loop(12,
     y = 114 + r * 29;
@@ -1862,6 +2141,134 @@ function pad(c) local(x, y, w, h, QX, QY, QW, QH, hov, t, lit, vel) (
   );
 );
 
+function piano_white(n) local(pc) (
+  pc = n % 12;
+  pc === 0 || pc === 2 || pc === 4 || pc === 5 || pc === 7 || pc === 9 || pc === 11;
+);
+
+function piano_active(n) local(ch, held, i) (
+  held = piano_mouse_note === n ||
+    (seq_loop_key(n) === 0 && piano_mouse_hit_note === n && piano_mouse_hit_time > 0 && now - piano_mouse_hit_time < 0.16);
+  ch = 0;
+  loop(16,
+    i = ch * 128 + n;
+    (chan_sel === 0 || ch === chan_sel - 1) &&
+      (piano_key_state[i] || (seq_loop_key(n) === 0 && piano_key_hit_time[i] > 0 && now - piano_key_hit_time[i] < 0.16)) ? held = 1;
+    ch += 1;
+  );
+  held;
+);
+
+function piano_key_color(n, black, held) local(w, mapped) (
+  w = note_voice(n);
+  seq_loop_key(n) > 0 ? (
+    kr = 1.00; kg = 0.68; kb = 0.68; w = -3;
+  ) : w >= 0 ? (
+    w === 0 ? ( kr = 0.96; kg = 0.20; kb = 0.16; ) :
+    w === 1 ? ( kr = 1.00; kg = 0.47; kb = 0.12; ) :
+    w === 2 ? ( kr = 0.95; kg = 0.75; kb = 0.15; ) :
+    w === 3 ? ( kr = 0.64; kg = 0.82; kb = 0.16; ) :
+    w === 4 ? ( kr = 0.24; kg = 0.76; kb = 0.28; ) :
+    w === 5 ? ( kr = 0.10; kg = 0.72; kb = 0.58; ) :
+    w === 6 ? ( kr = 0.67; kg = 0.38; kb = 0.86; ) :
+    w === 7 ? ( kr = 0.91; kg = 0.28; kb = 0.52; ) :
+    w === 8 ? ( kr = 0.72; kg = 0.24; kb = 0.76; ) :
+    w === 9 ? ( kr = 0.30; kg = 0.50; kb = 0.86; ) :
+              ( kr = 0.88; kg = 0.34; kb = 0.22; );
+  ) : n >= pat_key_base && n < pat_key_base + 16 ? (
+    kr = 0.30; kg = 0.68; kb = 1.00; w = -2;
+  ) : (
+    w = -1;
+  );
+  mapped = w !== -1;
+  mapped ? (
+    black ? (
+      kr = 0.04 + kr * 0.55; kg = 0.04 + kg * 0.55; kb = 0.04 + kb * 0.55;
+    ) : (
+      kr = 0.65 + kr * 0.35; kg = 0.65 + kg * 0.35; kb = 0.65 + kb * 0.35;
+    );
+    held ? ( kr *= 0.62; kg *= 0.62; kb *= 0.62; );
+  );
+  mapped;
+);
+
+function piano_keyboard() local(x0, y0, ww, kh, white_n, kw, bw, n, wi, x, on, mapped, mouse_note) (
+  x0 = 16; y0 = 586; ww = 968; kh = 86;
+  white_n = 0; n = 35;
+  loop(65, piano_white(n) ? white_n += 1; n += 1; );
+  kw = ww / white_n; bw = kw * 0.62;
+  mouse_note = -1;
+  hit(x0, y0, ww, kh) ? (
+    wi = 0; n = 35;
+    loop(65,
+      piano_white(n) ? (
+        hit(x0 + wi * kw, y0, kw, kh) ? mouse_note = n;
+        wi += 1;
+      );
+      n += 1;
+    );
+    wi = 0; n = 35;
+    loop(65,
+      piano_white(n) ? wi += 1 : (
+        hit(x0 + wi * kw - bw * 0.5, y0, bw, kh * 0.62) ? mouse_note = n;
+      );
+      n += 1;
+    );
+  );
+  mouse_click && mouse_note >= 0 ? ( piano_mouse_capture = 1; mouse_click = 0; );
+  piano_mouse_capture ? (
+    mouse_cap & 1 ? piano_mouse_note = mouse_note : ( piano_mouse_note = -1; piano_mouse_capture = 0; );
+  );
+  wi = 0; n = 35;
+  loop(65,
+    piano_white(n) ? (
+      x = x0 + wi * kw;
+      on = piano_active(n);
+      mapped = piano_key_color(n, 0, on);
+      !mapped ? ( on ? ( kr = 0.58; kg = 0.59; kb = 0.61; ) : ( kr = 0.91; kg = 0.91; kb = 0.88; ); );
+      gfx_set(kr, kg, kb, 1);
+      gfx_rect(sx(x), sy(y0), kw * z - z, kh * z, 1);
+      seq_loop_steps > 0 && seq_loop_key(n) == seq_loop_steps ? (
+        gfx_set(0.65, 0.12, 0.16, 1);
+        gfx_rect(sx(x), sy(y0), kw * z - z, 3 * z, 1);
+      );
+      seq_loop_key(n) > 0 ? (
+        font(8.5, 'b');
+        gfx_set(0.45, 0.12, 0.14, 1);
+        sprintf(#loop_label, "%d", seq_loop_key(n));
+        text_c(#loop_label, x + kw * 0.5, y0 + 13);
+      );
+      gfx_set(0.10, 0.10, 0.11, 0.65);
+      gfx_line(sx(x), sy(y0), sx(x), sy(y0 + kh), 1);
+      n % 12 === 0 ? (
+        note_name(n, #piano_note);
+        font(7.5, 'b');
+        gfx_set(on ? 0.06 : 0.25, on ? 0.06 : 0.25, on ? 0.06 : 0.25, 1);
+        text_c(#piano_note, x + kw * 0.5, y0 + kh - 10);
+        font(8.5, 'b');
+      );
+      wi += 1;
+    );
+    n += 1;
+  );
+  wi = 0; n = 35;
+  loop(65,
+    piano_white(n) ? wi += 1 : (
+      x = x0 + wi * kw - bw * 0.5;
+      on = piano_active(n);
+      mapped = piano_key_color(n, 1, on);
+      !mapped ? ( on ? ( kr = 0.24; kg = 0.24; kb = 0.26; ) : ( kr = 0.08; kg = 0.08; kb = 0.09; ); );
+      gfx_set(kr, kg, kb, 1);
+      gfx_rect(sx(x), sy(y0), bw * z, kh * 0.62 * z, 1);
+      gfx_set(0.02, 0.02, 0.02, 0.85);
+      gfx_line(sx(x), sy(y0), sx(x + bw), sy(y0), 1);
+      gfx_line(sx(x), sy(y0), sx(x), sy(y0 + kh * 0.62), 1);
+      gfx_line(sx(x + bw), sy(y0), sx(x + bw), sy(y0 + kh * 0.62), 1);
+    );
+    n += 1;
+  );
+);
+
 function tab(x, w, n, label) local(hov, QX, QY, QW, QH, on) (
   on = page == n;
   QX = sx(x); QY = sy(18); QW = w * z; QH = 26 * z;
@@ -1895,7 +2302,7 @@ function logo() local(tw, th) (
 
 !init_gfx ? (
   init_gfx = 1;
-  drag_i = -1; last_click_i = -1; page = 0;
+  drag_i = -1; last_click_i = -1; page = 0; follow = 0;
   colK[0] = 1;
   colK[1] = 8;
   colK[2] = 2;
@@ -1967,6 +2374,10 @@ function logo() local(tw, th) (
   mem_set_values(slDef+1, 34,13,90,0,45,0,0,94,64,68,64,36,0,58,0,0,66,111,23,41,0,52,0,0,69,100,23,41,0,52,0,0,53,105,
     23,41,0,52,0,0,62,24,0,103,0,0,63,63,30,0,122,0,0,84,64,0,0,89,0,0,97,64,0,0,80,0,0,108,
     64,0,0,42,0,0,108,64,0,0,47,0,0,0,41,0,44,42,127,73,57,62,85,7,52,51,62,85,0,0,0,0,0,0);
+  slMax[114] = 15; slDef[114] = 9;
+  slMax[115] = 2; slDef[115] = 2;
+  slMax[116] = 2; slDef[116] = 0;
+  slMax[117] = 4; slDef[117] = 1;
   S_MDIST = 82;
   S_DTIME = 92;
   S_MAP = 97;
@@ -1990,6 +2401,10 @@ function logo() local(tw, th) (
   S_SEQON = 100;
   S_SHUF = 101;
   S_MOUT = 102;
+  S_OUT_CHAN = 114;
+  S_LOOP_OFF = 115;
+  S_LOOP_ON = 116;
+  S_LOOP_BOUNDARY = 117;
 );
 
 gfx_clear = 0;
@@ -2014,18 +2429,17 @@ box(0, 480, W0, 2);
 
 logo();
 seq_toggle(318, 12, 84, 36);
-tab(430, 84, 0, "KIT");
-tab(520, 104, 1, "PATTERN");
-tab(630, 124, 2, "FX / MASTER");
+tab(416, 55, 0, "KIT");
+tab(477, 78, 1, "PATTERN");
+tab(561, 99, 2, "FX / MASTER");
+tab(666, 100, 3, "BEHAVIOUR");
 chip(784, 24, 118, S_MAP, "NOTE MAP");
 chip(914, 24, 70, S_CHAN, "MIDI CH");
 
-page == 0 ? kit_page() : page == 1 ? pat_page() : fx_page();
+page == 0 ? kit_page() : page == 1 ? pat_page() : page == 2 ? fx_page() : behaviour_page();
 
 c = 0; loop(11, pad(c); c += 1; );
-font(8.5, 'b');
-gfx_set(0.62, 0.62, 0.60, 1);
-text_l("PADS PLAY THEIR VOICE, LOUDER NEAR THE TOP", 16, 586);
+piano_keyboard();
 
 tip_on ? tip_below(tip_x, tip_y, #tip, #tip2);
 hov_i > 0 ? (
@@ -2039,3 +2453,4 @@ hov_i > 0 ? (
 
 last_cap = mouse_cap;
 mouse_wheel = 0;
+
