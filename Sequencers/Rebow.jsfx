@@ -1,8 +1,17 @@
 desc: Rebow
-Version: 2.4
+Version: 3.3
 tags: MIDI generator
 author: DespotBob
 changelog:
+  Resolution slider (1-20 Hz, default 10) sets how often CCs are sent, with sample-accurate positions.
+  Attack time is capped at the note length so the curve always reaches Max, even after the note length is shortened.
+  Velocity-to-shape bar is centred: centre = no effect, up = harder hits give a faster start, down = a slower start.
+  Velocity bar left of each Attack time: harder key hits shorten the attack time by up to that percentage.
+  Velocity bar left of each Attack shape: harder key hits bend the attack shape; released keys restore it.
+  Attack and Decay boxes are limited to the current Note Length in ms.
+  Attack and Decay are independent absolute times (ms): rise over Attack, fall over Decay, then rest at min.
+  Shape squares change relative to where the drag starts; a single click no longer changes them.
+  Attack and Decay of Expression and Dynamics each have a drag-to-draw shape square in the grid.
   Time boxes show their unit inside the box (e.g. 353 ms).
   Retrigger drop-down, Blend ms and Shape are on one line; the Shape square matches the box height.
   The Decay column header is a falling right-angled triangle instead of "Dec ms".
@@ -31,14 +40,23 @@ slider3:120<0,127,1>-Expression Max
 slider4:1<0,127,1>-Dynamics CC
 slider5:20<0,127,1>-Dynamics Min
 slider6:110<0,127,1>-Dynamics Max
-slider7:350<1,5000,1>-Expression Attack (ms)
-slider8:750<1,5000,1>-Expression Decay (ms)
+slider7:350<1,60000,1>-Expression Attack (ms)
+slider8:750<1,60000,1>-Expression Decay (ms)
 slider9:8<0,13,1{4 Bars,3 Bars,2 Bars,1/1,1/2.,1/2,1/2T,1/4.,1/4,1/4T,1/8.,1/8,1/8T,1/16}>-Note Length
-slider10:350<1,5000,1>-Dynamics Attack (ms)
-slider11:750<1,5000,1>-Dynamics Decay (ms)
+slider10:350<1,60000,1>-Dynamics Attack (ms)
+slider11:750<1,60000,1>-Dynamics Decay (ms)
 slider12:0<0,2,1{Soft,Hard,Ignore}>-Retrigger
 slider13:300<1,5000,1>-Blend Time (ms)
 slider14:50<0,100,1>-Blend Shape
+slider15:50<0,100,1>-Expression Attack Shape
+slider16:50<0,100,1>-Expression Decay Shape
+slider17:50<0,100,1>-Dynamics Attack Shape
+slider18:50<0,100,1>-Dynamics Decay Shape
+slider19:50<0,100,1>-Expression Velocity to Attack Shape
+slider20:50<0,100,1>-Dynamics Velocity to Attack Shape
+slider21:0<0,100,1>-Expression Velocity to Attack Time
+slider22:0<0,100,1>-Dynamics Velocity to Attack Time
+slider23:10<1,20,1>-Resolution (Hz)
 
 in_pin:none
 out_pin:none
@@ -60,6 +78,25 @@ cur_d = 96;
 car_e = 112;
 car_d = 128;
 car_on = 144;
+vel01 = 160;
+held_note = 176;
+next_tick = 192;
+disp_vel = 0;
+
+// amt 50 = velocity has no effect; above 50 harder hits give a faster start, below 50 a slower one
+function chan_shape(base, amt, v) ( max(0, min(100, base - (amt - 50) * v)); );
+// Harder key hits shorten the attack time by up to amt percent
+function chan_attack(base, amt, v) ( max(1, min(len_sec * 1000, base * (1 - amt / 100 * v))); );
+function eff_attack(i)
+(
+  i === 7 ? chan_attack(slider7, slider21, disp_vel) :
+  i === 10 ? chan_attack(slider10, slider22, disp_vel) : slider(i);
+);
+function eff_shape(i)
+(
+  i === 15 ? chan_shape(slider15, slider19, disp_vel) :
+  i === 17 ? chan_shape(slider17, slider20, disp_vel) : slider(i);
+);
 
 function update_length() local(bar, beats, bpm)
 (
@@ -78,10 +115,15 @@ function smooth(x)
   x * x * (3 - 2 * x);
 );
 
-function shape(t, a, d) local(peak)
+function shape_pow(s) ( pow(4, (s - 50) / 50); );
+
+function shape(t, a, d, sa, sd) local(peak, fall)
 (
-  peak = len_sec * max(1, a) / (max(1, a) + max(1, d));
-  t <= peak ? smooth(t / peak) : smooth((len_sec - t) / (len_sec - peak));
+  // Attack and decay are absolute times (ms) and independent; after them the value rests at min
+  peak = min(max(1, a) / 1000, len_sec);
+  fall = max(1, d) / 1000;
+  t <= peak ? pow(smooth(t / peak), shape_pow(sa)) :
+  t < peak + fall ? 1 - pow(smooth((t - peak) / fall), shape_pow(sd)) : 0;
 );
 
 function blend_w(x)
@@ -92,8 +134,8 @@ function blend_w(x)
 
 function send_levels(offset, channel, age) local(curve_e, curve_d, expr_min, expr_max, dyn_min, dyn_max, fe, fd, k, ve, vd)
 (
-  curve_e = shape(age, slider7, slider8);
-  curve_d = shape(age, slider10, slider11);
+  curve_e = shape(age, chan_attack(slider7, slider21, vel01[channel]), slider8, chan_shape(slider15, slider19, vel01[channel]), slider16);
+  curve_d = shape(age, chan_attack(slider10, slider22, vel01[channel]), slider11, chan_shape(slider17, slider20, vel01[channel]), slider18);
   expr_min = min(slider2, slider3);
   expr_max = max(slider2, slider3);
   dyn_min = min(slider5, slider6);
@@ -117,6 +159,18 @@ function send_levels(offset, channel, age) local(curve_e, curve_d, expr_min, exp
   sent_age[channel] = age;
 );
 
+function tick_sends(channel, from_offset, age0, span) local(tk, interval, off)
+(
+  interval = 1 / max(1, slider23);
+  tk = max(next_tick[channel], age0);
+  while (tk <= age0 + span && tk < len_sec) (
+    off = from_offset + floor((tk - age0) * srate);
+    send_levels(max(0, min(samplesblock - 1, off)), channel, tk);
+    tk += interval;
+  );
+  next_tick[channel] = tk;
+);
+
 function advance_envelopes(from_offset, to_offset) local(channel, delta, remaining, finish_offset)
 (
   delta = max(0, to_offset - from_offset) / srate;
@@ -125,13 +179,15 @@ function advance_envelopes(from_offset, to_offset) local(channel, delta, remaini
     env_active[channel] ? (
       remaining = len_sec - env_age[channel];
       delta >= remaining ? (
+        tick_sends(channel, from_offset, env_age[channel], remaining);
         finish_offset = from_offset + ceil(remaining * srate);
         finish_offset = max(from_offset, min(to_offset, min(samplesblock - 1, finish_offset)));
-        send_levels(finish_offset, channel, len_sec);
+        send_levels(finish_offset, channel, 1000000000);
         env_active[channel] = 0;
         env_age[channel] = 0;
         car_on[channel] = 0;
       ) : (
+        tick_sends(channel, from_offset, env_age[channel], delta);
         env_age[channel] += delta;
       );
     );
@@ -141,12 +197,6 @@ function advance_envelopes(from_offset, to_offset) local(channel, delta, remaini
 
 @block
 update_length();
-channel = 0;
-loop(16,
-  env_active[channel] ? send_levels(0, channel, env_age[channel]);
-  channel += 1;
-);
-
 cursor = 0;
 while (midirecv(offset, msg1, msg2, msg3)) (
   advance_envelopes(cursor, offset);
@@ -155,13 +205,22 @@ while (midirecv(offset, msg1, msg2, msg3)) (
   channel = msg1 & $x0F;
   status === $x90 && msg3 > 0 ? (
     !(env_active[channel] && slider12 === 2) ? (
+      vel01[channel] = msg3 / 127;
+      held_note[channel] = msg2 + 1;
+      disp_vel = vel01[channel];
       car_on[channel] = env_active[channel] && slider12 === 0;
       car_e[channel] = cur_e[channel];
       car_d[channel] = cur_d[channel];
       env_active[channel] = 1;
       env_age[channel] = 0;
       send_levels(offset, channel, 0);
+      next_tick[channel] = 1 / max(1, slider23);
     );
+  );
+  (status === $x80 || (status === $x90 && msg3 === 0)) && held_note[channel] === msg2 + 1 ? (
+    held_note[channel] = 0;
+    vel01[channel] = 0;
+    disp_vel = 0;
   );
   midisend(offset, msg1, msg2, msg3);
 );
@@ -185,6 +244,7 @@ function text(str, x, y) ( gfx_x = sx(x); gfx_y = sy(y); gfx_drawstr(str); );
 
 function def(i)
 (
+  i >= 14 ? 50 :
   i === 1 ? 11 : i === 2 ? 20 : i === 3 ? 120 : i === 4 ? 1 : i === 5 ? 20 : i === 6 ? 110 :
   i === 7 || i === 10 ? 350 : i === 13 ? 300 : 750;
 );
@@ -192,6 +252,8 @@ function def(i)
 function is_ms(i) ( i === 7 || i === 8 || i === 10 || i === 11 || i === 13; );
 function idx_e(c) ( c <= 3 ? c : c === 4 ? 7 : 8; );
 function idx_d(c) ( c <= 3 ? c + 3 : c === 4 ? 10 : 11; );
+
+function ms_max(i) ( i === 13 ? 5000 : max(1, floor(len_sec * 1000)); );
 
 function ctl(i, x, y, r, g, b) local(bx, bw, bh, hov, v, t, tw, th)
 (
@@ -217,7 +279,7 @@ function ctl(i, x, y, r, g, b) local(bx, bw, bh, hov, v, t, tw, th)
   );
   drag_i === i ? (
     mouse_cap & 1 ? (
-      v = max(is_ms(i) ? 1 : 0, min(is_ms(i) ? 5000 : 127, floor(drag_v0 + (mouse_x - drag_x0) / z * (is_ms(i) ? 5 : 0.5) + 0.5)));
+      v = max(is_ms(i) ? 1 : 0, min(is_ms(i) ? ms_max(i) : 127, floor(drag_v0 + (mouse_x - drag_x0) / z * (is_ms(i) ? ms_max(i) / 1000 : 0.5) + 0.5)));
       v !== slider(i) ? (
         slider(i) = v;
         slider_automate(2^(i - 1), 0);
@@ -232,7 +294,7 @@ function ctl(i, x, y, r, g, b) local(bx, bw, bh, hov, v, t, tw, th)
   rect(bx, y, bw, bh, 1);
   hov || drag_i === i ? gfx_set(r, g, b, 1) : gfx_set(r, g, b, 0.45);
   rect(bx, y, bw, bh, 0);
-  sprintf(#val, is_ms(i) ? "%d ms" : "%d", slider(i));
+  sprintf(#val, is_ms(i) ? "%d ms" : "%d", floor(eff_attack(i) + 0.5));
   gfx_set(0.94, 0.95, 0.97, 1);
   gfx_measurestr(#val, tw, th);
   gfx_x = sx(bx + bw * 0.5) - tw * 0.5;
@@ -249,8 +311,26 @@ function header(col, x, w, y, h, lbl) local(hov, t, tw, th, e, d)
       d = idx_d(col);
       slider(e) = def(e);
       slider(d) = def(d);
+      col >= 4 ? (
+        slider(col === 4 ? 15 : 16) = 50;
+        slider(col === 4 ? 17 : 18) = 50;
+      );
       slider_automate(2^(e - 1) + 2^(d - 1), 0);
       slider_automate(2^(e - 1) + 2^(d - 1), 1);
+      col >= 4 ? (
+        e = col === 4 ? 15 : 16;
+        d = col === 4 ? 17 : 18;
+        slider_automate(2^(e - 1) + 2^(d - 1), 0);
+        slider_automate(2^(e - 1) + 2^(d - 1), 1);
+        col === 4 ? (
+          slider19 = 50;
+          slider20 = 50;
+          slider21 = 0;
+          slider22 = 0;
+          slider_automate(2^18 + 2^19 + 2^20 + 2^21, 0);
+          slider_automate(2^18 + 2^19 + 2^20 + 2^21, 1);
+        );
+      );
       last_i = 0;
     ) : (
       last_i = 100 + col;
@@ -354,46 +434,162 @@ function retrig_box(x, y, w, h) local(hov, sel, tw, th)
   gfx_drawstr("v");
 );
 
-function shape_box(x, y, s) local(inside, t, k, px, py, v)
+function spark_y(mode, i, u)
 (
+  mode === 2 ? blend_w(u) :
+  mode === 0 ? pow(smooth(u), shape_pow(eff_shape(i))) :
+  1 - pow(smooth(u), shape_pow(slider(i)));
+);
+
+// mode 0 = attack rise, 1 = decay fall, 2 = retrigger blend
+function shape_box(x, y, s, i, mode) local(inside, t, k, v, bit)
+(
+  bit = 2^(i - 1);
   inside = mouse_x >= sx(x) && mouse_x < sx(x + s) && mouse_y >= sy(y) && mouse_y < sy(y + s);
   inside && (mouse_cap & 1) && !(prev_cap & 1) ? (
     t = time_precise();
-    last_i === 114 && t - last_t < 0.4 ? (
-      slider14 = 50;
-      slider_automate(2^13, 0);
-      slider_automate(2^13, 1);
+    last_i === 200 + i && t - last_t < 0.4 ? (
+      slider(i) = 50;
+      slider_automate(bit, 0);
+      slider_automate(bit, 1);
       last_i = 0;
     ) : (
-      shape_drag = 1;
-      last_i = 114;
+      shape_drag = i;
+      shape_y0 = mouse_y;
+      shape_v0 = slider(i);
+      last_i = 200 + i;
       last_t = t;
     );
   );
-  shape_drag ? (
+  shape_drag === i ? (
     mouse_cap & 1 ? (
-      v = max(0, min(100, floor(100 * (mouse_y - sy(y)) / (s * z) + 0.5)));
-      v !== slider14 ? (
-        slider14 = v;
-        slider_automate(2^13, 0);
+      v = floor(shape_v0 + (mode === 1 ? -1 : 1) * 100 * (mouse_y - shape_y0) / (s * z) + 0.5);
+      v = max(0, min(100, v));
+      v !== slider(i) ? (
+        slider(i) = v;
+        slider_automate(bit, 0);
       );
     ) : (
-      slider_automate(2^13, 1);
+      slider_automate(bit, 1);
       shape_drag = 0;
     );
   );
   gfx_set(0.035, 0.04, 0.05, 1);
   rect(x, y, s, s, 1);
   gfx_set(0.25, 0.27, 0.30, 0.7);
-  line(x, y + s, x + s, y);
-  shape_drag || inside ? gfx_set(0.94, 0.95, 0.97, 1) : gfx_set(0.55, 0.57, 0.60, 1);
+  mode === 1 ? line(x, y, x + s, y + s) : line(x, y + s, x + s, y);
+  shape_drag === i || inside ? gfx_set(0.94, 0.95, 0.97, 1) : gfx_set(0.55, 0.57, 0.60, 1);
   rect(x, y, s, s, 0);
   gfx_set(0.94, 0.95, 0.97, 1);
   k = 0;
   loop(24,
-    line(x + s * k / 24, y + s * (1 - blend_w(k / 24)), x + s * (k + 1) / 24, y + s * (1 - blend_w((k + 1) / 24)));
+    line(x + s * k / 24, y + s * (1 - spark_y(mode, i, k / 24)), x + s * (k + 1) / 24, y + s * (1 - spark_y(mode, i, (k + 1) / 24)));
     k += 1;
   );
+);
+
+// Thin vertical bar: drag up/down to set 0-100; the neutral value (no effect) shows as a grey line
+function vel_bar(x, y, h, i, neutral, r, g, b) local(inside, t, bit, v, ya, yb)
+(
+  bit = 2^(i - 1);
+  inside = mouse_x >= sx(x - 2) && mouse_x < sx(x + 8) && mouse_y >= sy(y) && mouse_y < sy(y + h);
+  inside && (mouse_cap & 1) && !(prev_cap & 1) ? (
+    t = time_precise();
+    last_i === 200 + i && t - last_t < 0.4 ? (
+      slider(i) = neutral;
+      slider_automate(bit, 0);
+      slider_automate(bit, 1);
+      last_i = 0;
+    ) : (
+      shape_drag = i;
+      shape_y0 = mouse_y;
+      shape_v0 = slider(i);
+      last_i = 200 + i;
+      last_t = t;
+    );
+  );
+  shape_drag === i ? (
+    mouse_cap & 1 ? (
+      v = max(0, min(100, floor(shape_v0 - 100 * (mouse_y - shape_y0) / (h * z) + 0.5)));
+      v !== slider(i) ? (
+        slider(i) = v;
+        slider_automate(bit, 0);
+      );
+    ) : (
+      slider_automate(bit, 1);
+      shape_drag = 0;
+    );
+  );
+  slider(i) === neutral ? (
+    gfx_set(0.45, 0.47, 0.50, 1);
+    line(x + 3, y, x + 3, y + h);
+  ) : (
+    gfx_set(0.035, 0.04, 0.05, 1);
+    rect(x, y, 6, h, 1);
+    gfx_set(r, g, b, 1);
+    ya = y + h * (1 - slider(i) / 100);
+    yb = y + h * (1 - neutral / 100);
+    rect(x, min(ya, yb), 6, abs(ya - yb), 1);
+    gfx_set(0.94, 0.95, 0.97, 0.5);
+    neutral > 0 ? line(x - 1, yb, x + 7, yb);
+    shape_drag === i || inside ? gfx_set(0.94, 0.95, 0.97, 1) : gfx_set(r, g, b, 0.6);
+    rect(x, y, 6, h, 0);
+  );
+);
+
+// Horizontal slider with a label to its left; relative drag, double-click resets
+function h_slider(x, y, w, h, i, lo, hi, dflt, lbl) local(inside, t, bit, v, tw, th, fx)
+(
+  bit = 2^(i - 1);
+  inside = mouse_x >= sx(x) && mouse_x < sx(x + w) && mouse_y >= sy(y) && mouse_y < sy(y + h);
+  inside && (mouse_cap & 1) && !(prev_cap & 1) ? (
+    t = time_precise();
+    last_i === 200 + i && t - last_t < 0.4 ? (
+      slider(i) = dflt;
+      slider_automate(bit, 0);
+      slider_automate(bit, 1);
+      last_i = 0;
+    ) : (
+      shape_drag = i;
+      shape_x0 = mouse_x;
+      shape_v0 = slider(i);
+      last_i = 200 + i;
+      last_t = t;
+    );
+  );
+  shape_drag === i ? (
+    mouse_cap & 1 ? (
+      v = max(lo, min(hi, floor(shape_v0 + (hi - lo) * (mouse_x - shape_x0) / (w * z) + 0.5)));
+      v !== slider(i) ? (
+        slider(i) = v;
+        slider_automate(bit, 0);
+      );
+    ) : (
+      slider_automate(bit, 1);
+      shape_drag = 0;
+    );
+  );
+  font(11, 0);
+  gfx_set(0.72, 0.74, 0.78, 1);
+  gfx_measurestr(lbl, tw, th);
+  gfx_x = sx(x - 8) - tw;
+  gfx_y = sy(y + h * 0.5) - th * 0.5;
+  gfx_drawstr(lbl);
+  gfx_set(0.035, 0.04, 0.05, 1);
+  rect(x, y, w, h, 1);
+  fx = w * (slider(i) - lo) / (hi - lo);
+  gfx_set(0.94, 0.95, 0.97, 0.25);
+  rect(x, y, fx, h, 1);
+  gfx_set(0.94, 0.95, 0.97, 1);
+  rect(x + max(0, fx - 2), y, 2, h, 1);
+  shape_drag === i || inside ? gfx_set(0.94, 0.95, 0.97, 1) : gfx_set(0.55, 0.57, 0.60, 1);
+  rect(x, y, w, h, 0);
+  sprintf(#hval, "%d Hz", slider(i));
+  gfx_set(0.94, 0.95, 0.97, 1);
+  gfx_measurestr(#hval, tw, th);
+  gfx_x = sx(x + w * 0.5) - tw * 0.5;
+  gfx_y = sy(y + h * 0.5) - th * 0.5;
+  gfx_drawstr(#hval);
 );
 
 gfx_set(0.08, 0.09, 0.10, 1);
@@ -407,8 +603,8 @@ font(11, 'b');
 header(1, 104, 56, 38, 16, "CC");
 header(2, 166, 56, 38, 16, "Min");
 header(3, 228, 56, 38, 16, "Max");
-header(4, 290, 56, 38, 16, "");
-header(5, 352, 56, 38, 16, "-");
+header(4, 290, 110, 38, 16, "");
+header(5, 406, 82, 38, 16, "-");
 
 font(11, 'b');
 gfx_set(0.30, 0.82, 0.74, 1);
@@ -416,8 +612,12 @@ text("EXPRESSION", 12, 62);
 ctl(1, 104, 56, 0.30, 0.82, 0.74);
 ctl(2, 166, 56, 0.30, 0.82, 0.74);
 ctl(3, 228, 56, 0.30, 0.82, 0.74);
-ctl(7, 290, 56, 0.30, 0.82, 0.74);
-ctl(8, 352, 56, 0.30, 0.82, 0.74);
+vel_bar(290, 56, 22, 21, 0, 0.30, 0.82, 0.74);
+ctl(7, 300, 56, 0.30, 0.82, 0.74);
+vel_bar(360, 56, 22, 19, 50, 0.30, 0.82, 0.74);
+shape_box(372, 56, 22, 15, 0);
+ctl(8, 406, 56, 0.30, 0.82, 0.74);
+shape_box(468, 56, 22, 16, 1);
 
 font(11, 'b');
 gfx_set(1, 0.63, 0.30, 1);
@@ -425,17 +625,22 @@ text("DYNAMICS", 12, 92);
 ctl(4, 104, 86, 1, 0.63, 0.30);
 ctl(5, 166, 86, 1, 0.63, 0.30);
 ctl(6, 228, 86, 1, 0.63, 0.30);
-ctl(10, 290, 86, 1, 0.63, 0.30);
-ctl(11, 352, 86, 1, 0.63, 0.30);
+vel_bar(290, 86, 22, 22, 0, 1, 0.63, 0.30);
+ctl(10, 300, 86, 1, 0.63, 0.30);
+vel_bar(360, 86, 22, 20, 50, 1, 0.63, 0.30);
+shape_box(372, 86, 22, 17, 0);
+ctl(11, 406, 86, 1, 0.63, 0.30);
+shape_box(468, 86, 22, 18, 1);
 
 font(9, 0);
 gfx_set(0.55, 0.57, 0.60, 1);
 text("Drag a value left/right to change it. Double-click a value", 12, 114);
 text("to reset it, or a column header to reset the column.", 12, 126);
 length_box(720, 376, 120, 22);
+h_slider(130, 376, 200, 22, 23, 1, 20, 10, "RESOLUTION");
 retrig_box(630, 56, 120, 22);
 ctl(13, 756, 56, 0.94, 0.95, 0.97);
-shape_box(818, 56, 22);
+shape_box(818, 56, 22, 14, 2);
 font(11, 'b');
 gfx_set(0.72, 0.74, 0.78, 1);
 gfx_measurestr("Blend", tw, th);
@@ -469,11 +674,11 @@ line(graph_x, graph_y + graph_h * (1 - max(slider5, slider6) / 127), graph_x + g
 
 length = len_sec;
 gfx_set(0.30, 0.82, 0.74, 0.5);
-peak_x = graph_x + graph_w * max(1, slider7) / (max(1, slider7) + max(1, slider8));
-line(peak_x, graph_y, peak_x, graph_y + graph_h);
+peak_x = graph_x + graph_w * (eff_attack(7) / 1000) / length;
+peak_x <= graph_x + graph_w ? line(peak_x, graph_y, peak_x, graph_y + graph_h);
 gfx_set(1, 0.63, 0.30, 0.5);
-peak_x = graph_x + graph_w * max(1, slider10) / (max(1, slider10) + max(1, slider11));
-line(peak_x, graph_y, peak_x, graph_y + graph_h);
+peak_x = graph_x + graph_w * (eff_attack(10) / 1000) / length;
+peak_x <= graph_x + graph_w ? line(peak_x, graph_y, peak_x, graph_y + graph_h);
 
 i = 0;
 while (i < 64) (
@@ -481,10 +686,10 @@ while (i < 64) (
   t1 = length * (i + 1) / 64;
   x0 = graph_x + graph_w * i / 64;
   x1 = graph_x + graph_w * (i + 1) / 64;
-  curve0 = shape(t0, slider7, slider8);
-  curve1 = shape(t1, slider7, slider8);
-  dcurve0 = shape(t0, slider10, slider11);
-  dcurve1 = shape(t1, slider10, slider11);
+  curve0 = shape(t0, eff_attack(7), slider8, eff_shape(15), slider16);
+  curve1 = shape(t1, eff_attack(7), slider8, eff_shape(15), slider16);
+  dcurve0 = shape(t0, eff_attack(10), slider11, eff_shape(17), slider18);
+  dcurve1 = shape(t1, eff_attack(10), slider11, eff_shape(17), slider18);
   expr_min = min(slider2, slider3);
   expr_max = max(slider2, slider3);
   dyn_min = min(slider5, slider6);

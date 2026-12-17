@@ -1,0 +1,96 @@
+#pragma once
+
+#include <array>
+#include <vector>
+
+#include "IPlug_include_in_plug_hdr.h"
+#include "ISender.h"
+#include "RebowEngine.h"
+
+enum ERebowParams
+{
+  kExpressionCC = 0,
+  kExpressionMin,
+  kExpressionMax,
+  kDynamicsCC,
+  kDynamicsMin,
+  kDynamicsMax,
+  kExpressionAttackMs,
+  kExpressionDecayMs,
+  kNoteLength,
+  kDynamicsAttackMs,
+  kDynamicsDecayMs,
+  kExpressionRetrigger,
+  kExpressionBlendTimeMs,
+  kExpressionBlendShape,
+  kDynamicsRetrigger,
+  kDynamicsBlendTimeMs,
+  kDynamicsBlendShape,
+  kExpressionAttackShape,
+  kExpressionDecayShape,
+  kDynamicsAttackShape,
+  kDynamicsDecayShape,
+  kExpressionVelocityToAttackShape,
+  kDynamicsVelocityToAttackShape,
+  kExpressionVelocityToAttackTime,
+  kDynamicsVelocityToAttackTime,
+  kResolutionHz,
+  kExpressionMute,
+  kExpressionSolo,
+  kDynamicsMute,
+  kDynamicsSolo,
+  kNumRebowParams
+};
+
+struct RebowDisplayData
+{
+  std::array<unsigned char, 16> active{};
+  std::array<unsigned char, 16> expressionActive{};
+  std::array<unsigned char, 16> dynamicsActive{};
+  std::array<float, 16> age{};
+  std::array<float, 16> expressionAge{};
+  std::array<float, 16> dynamicsAge{};
+  std::array<float, 16> expression{};
+  std::array<float, 16> dynamics{};
+  std::array<float, 16> expressionVelocity{};
+  std::array<float, 16> dynamicsVelocity{};
+  std::array<unsigned char, 16> expressionBlend{};
+  std::array<unsigned char, 16> dynamicsBlend{};
+  std::array<float, 16> expressionBlendValue{};
+  std::array<float, 16> dynamicsBlendValue{};
+  int lastNoteChannel = -1;
+};
+
+enum ERebowControlTags
+{
+  kCtrlTagRebowUI = 0
+};
+
+class RebowPlugin final : public iplug::Plugin
+{
+public:
+  RebowPlugin(const iplug::InstanceInfo& info);
+
+#if IPLUG_EDITOR
+  bool OnHostRequestingSupportedViewConfiguration(int width, int height) override;
+  void OnHostSelectedViewConfiguration(int width, int height) override;
+#endif
+
+#if IPLUG_DSP
+  void ProcessBlock(iplug::sample** inputs, iplug::sample** outputs, int nFrames) override;
+  void ProcessMidiMsg(const iplug::IMidiMsg& message) override;
+  void ProcessSysEx(const iplug::ISysEx& message) override;
+  void OnIdle() override;
+  void OnReset() override;
+
+private:
+  RebowEngine::Parameters ReadParameters() const;
+
+  RebowEngine mEngine;
+  std::vector<iplug::IMidiMsg> mPendingMidi;
+  std::vector<RebowEngine::MidiEvent> mInputEvents;
+  std::vector<RebowEngine::MidiEvent> mOutputEvents;
+  iplug::ISender<1, 16, RebowDisplayData> mDisplaySender;
+  int mSamplesSinceDisplayUpdate = 0;
+#endif
+};
