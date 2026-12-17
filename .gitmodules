@@ -1,0 +1,3 @@
+[submodule "IPlug/iPlug2"]
+	path = IPlug/iPlug2
+	url = https://github.com/iPlug2/iPlug2.git
