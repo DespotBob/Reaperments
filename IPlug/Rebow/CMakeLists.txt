@@ -27,6 +27,19 @@ if(BUILD_TESTING)
     "${CMAKE_CURRENT_SOURCE_DIR}"
   )
   add_test(NAME RebowResolutionControlTests COMMAND RebowResolutionControlTests)
+
+  add_executable(RebowControlTests
+    tests/RebowControlTests.cpp
+  )
+  target_compile_features(RebowControlTests PRIVATE cxx_std_17)
+  target_compile_definitions(RebowControlTests PRIVATE
+    REBOW_CONTROL_TEST=1
+    IPLUG_EDITOR=1
+  )
+  target_include_directories(RebowControlTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME RebowControlTests COMMAND RebowControlTests)
 endif()
 
 option(REBOW_BUILD_PLUGIN "Build the iPlug2 VST3 plugin" ON)
@@ -52,6 +65,7 @@ if(REBOW_BUILD_PLUGIN)
       RebowColors.h
       IRebowColours.h
       RebowBackgroundControl.h
+      RebowExpressionCurveParametersControl.h
       RebowBehaviourControl.h
       RebowGraphControl.h
       RebowResolutionControl.h
@@ -59,6 +73,8 @@ if(REBOW_BUILD_PLUGIN)
       RebowValueBoxControl.h
       RebowShapeBoxControl.h
       RebowMenuBoxControl.h
+      RebowToggleButtonControl.h
+      RebowTabButtonControl.h
       RebowUIControl.h
       config.h
     FORMATS VST3

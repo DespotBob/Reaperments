@@ -4,12 +4,17 @@
 #include <cmath>
 #include <functional>
 
+#if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
 #include "ISender.h"
 #include "RebowColors.h"
 #include "RebowOutputParameters.h"
 #include "RebowPlugin.h"
+#else
+#include "IRebowColours.h"
+#include "RebowOutputParameters.h"
+#endif
 
 #if IPLUG_EDITOR
 class RebowShapeBoxControl final : public iplug::igraphics::IControl

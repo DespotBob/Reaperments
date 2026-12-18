@@ -5,11 +5,15 @@
 #include <cstdio>
 #include <functional>
 
+#if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
 #include "RebowColors.h"
 #include "RebowPlugin.h"
 #include "RebowUIControl.h"
+#else
+#include "IRebowColours.h"
+#endif
 
 #if IPLUG_EDITOR
 /** The MIDI CC curve preview. Attached underneath RebowUIControl so dropdown menus and

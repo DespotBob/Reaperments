@@ -1,9 +1,6 @@
 #pragma once
 
-#include "IPlug_include_in_plug_hdr.h"
-#include "IControls.h"
 #include "IRebowColours.h"
-#include "RebowColors.h"
 
 #if IPLUG_EDITOR
 class RebowBackgroundControl final : public iplug::igraphics::IControl

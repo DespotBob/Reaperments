@@ -4,10 +4,14 @@
 #include <cmath>
 #include <functional>
 
+#if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
 #include "RebowColors.h"
 #include "RebowPlugin.h"
+#else
+#include "IRebowColours.h"
+#endif
 
 #if IPLUG_EDITOR
 class RebowVelocityBarControl final : public iplug::igraphics::IControl

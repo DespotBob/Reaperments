@@ -12,6 +12,7 @@
 #include "RebowColors.h"
 #include "RebowPlugin.h"
 #include "RebowBehaviourControl.h"
+#include "RebowExpressionCurveParametersControl.h"
 #include "RebowVelocityBarControl.h"
 
 #if IPLUG_EDITOR
@@ -70,34 +71,39 @@ public:
     mBehaviourControl = behaviour;
   }
 
+  void SetExpressionCurveParametersControl(RebowExpressionCurveParametersControl* expressionParameters)
+  {
+    mExpressionCurveParametersControl = expressionParameters;
+  }
+
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     UpdateScale();
 
-    if (mBehaviourControl && mBehaviourControl->IsVisible())
+    if (mExpressionCurveParametersControl &&
+        mExpressionCurveParametersControl->IsVisible())
     {
-      BehaviourButton(graphics);
       DrawTooltip(graphics);
       return;
     }
-    BehaviourButton(graphics);
+
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
+    {
+      DrawTooltip(graphics);
+      return;
+    }
     Header(graphics, 1, 156, 56, "CC");
     Header(graphics, 2, 218, 56, "Min");
     Header(graphics, 3, 280, 56, "Max");
     Header(graphics, 4, 338, 106, "");
     Header(graphics, 5, 450, 84, "-");
 
-    ToggleButton(graphics, kExpressionMute, "M", mColours.Expression());
-    ToggleButton(graphics, kExpressionSolo, "S", mColours.Expression());
     Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, mColours.Expression(),
          iplug::igraphics::EAlign::Near, true);
-    // Value, shape, and menu boxes are drawn by their dedicated controls.
     // Drawn by RebowVelocityBarControl.
     // Drawn by RebowVelocityBarControl.
     // Drawn by RebowShapeBoxControl.
     // Drawn by RebowShapeBoxControl.
-    ToggleButton(graphics, kDynamicsMute, "M", mColours.Dynamics());
-    ToggleButton(graphics, kDynamicsSolo, "S", mColours.Dynamics());
     Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, mColours.Dynamics(),
          iplug::igraphics::EAlign::Near, true);
     // Drawn by RebowVelocityBarControl.
@@ -127,14 +133,6 @@ public:
     mLastX = x;
     mLastY = y;
 
-    if (Hit(S(760, 8, 88, 24), x, y))
-    {
-      if (mBehaviourControl)
-        mBehaviourControl->SetVisible(!mBehaviourControl->IsVisible());
-      mDropdownParam = iplug::kNoParameter;
-      SetDirty(false);
-      return;
-    }
 
     if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
@@ -424,28 +422,6 @@ private:
     return defaults[static_cast<std::size_t>(parameter)];
   }
 
-  void ToggleButton(iplug::igraphics::IGraphics& graphics, int parameter, const char* label,
-                    const iplug::igraphics::IColor& color)
-  {
-    const auto rect = ParameterRect(parameter);
-    const bool enabled = Raw(parameter) != 0;
-    graphics.FillRect(enabled ? color : mColours.Panel(), rect);
-    graphics.DrawRect(HoverOrDrag(parameter) || enabled ? color : mColours.Border(), rect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, enabled ? mColours.Panel() : mColours.Text(),
-                                               "Roboto-Regular"), label, rect);
-  }
-
-  void BehaviourButton(iplug::igraphics::IGraphics& graphics)
-  {
-    const auto rect = S(760, 8, 88, 24);
-    const bool visible = mBehaviourControl && mBehaviourControl->IsVisible();
-    graphics.FillRect(visible ? mColours.Expression() : mColours.Panel(), rect);
-    graphics.DrawRect(Hit(rect, mLastX, mLastY) || visible ? mColours.Text() : mColours.Border(), rect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale,
-                                               visible ? mColours.Panel() : mColours.Text(),
-                                               "Roboto-Regular"),
-                      "Behaviour", rect);
-  }
 
   void Header(iplug::igraphics::IGraphics& graphics, int column, float x, float width, const char* label)
   {
@@ -828,6 +804,7 @@ private:
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
   RebowBehaviourControl* mBehaviourControl = nullptr;
+  RebowExpressionCurveParametersControl* mExpressionCurveParametersControl = nullptr;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   RebowDisplayData mDisplayData;
 };

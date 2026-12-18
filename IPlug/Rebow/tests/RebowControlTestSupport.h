@@ -14,6 +14,10 @@
 #include <cstdint>
 #include <string>
 #include <vector>
+#include <initializer_list>
+#include <functional>
+#include <array>
+#include "../RebowOutputParameters.h"
 
 #include "IRebowColours.h"
 
@@ -35,6 +39,16 @@ struct IRECT
   float W() const { return R - L; }
   float H() const { return B - T; }
   bool Contains(float x, float y) const { return x >= L && x < R && y >= T && y < B; }
+  float MW() const { return (L + R) * 0.5f; }
+  float MH() const { return (T + B) * 0.5f; }
+  IRECT GetPadded(float padding) const
+  {
+    return {L + padding, T + padding, R - padding, B - padding};
+  }
+  IRECT GetReducedFromRight(float amount) const
+  {
+    return {L, T, R - amount, B};
+  }
 };
 
 struct IColor
@@ -54,6 +68,14 @@ struct IColor
 };
 
 enum class EAlign { Near, Center, Far };
+enum class EVAlign { Top, Middle, Bottom };
+
+struct IMouseMod
+{
+  bool L = true;
+  IMouseMod() = default;
+  explicit IMouseMod(bool left) : L(left) {}
+};
 
 struct IText
 {
@@ -61,13 +83,23 @@ struct IText
   IColor color;
   const char* font = "";
   EAlign align = EAlign::Near;
+  EVAlign valign = EVAlign::Middle;
   IText(float fontSize, const IColor& textColor, const char* fontName, EAlign alignment = EAlign::Near)
   : size(fontSize), color(textColor), font(fontName), align(alignment) {}
+  IText(float fontSize, const IColor& textColor, const char* fontName,
+        EAlign alignment, EVAlign alignmentV)
+  : size(fontSize), color(textColor), font(fontName), align(alignment), valign(alignmentV) {}
+  IText WithFont(const char* fontName) const
+  {
+    IText copy = *this;
+    copy.font = fontName;
+    return copy;
+  }
 };
 
 struct DrawCall
 {
-  enum class Kind { None, FillRect, DrawRect, DrawText } kind = Kind::None;
+  enum class Kind { None, FillRect, DrawRect, DrawLine, FillCircle, DrawText } kind = Kind::None;
   IColor color;
   IRECT rect;
   std::string text;
@@ -84,6 +116,21 @@ public:
   void DrawRect(const IColor& color, const IRECT& rect)
   {
     mCalls.push_back({DrawCall::Kind::DrawRect, color, rect, ""});
+  }
+  void DrawRect(const IColor& color, const IRECT& rect, void*, float)
+  {
+    DrawRect(color, rect);
+  }
+  void DrawLine(const IColor& color, float x1, float y1, float x2, float y2,
+                void*, float)
+  {
+    mCalls.push_back({DrawCall::Kind::DrawLine, color,
+                      {x1, y1, x2, y2}, ""});
+  }
+  void FillCircle(const IColor& color, float x, float y, float radius)
+  {
+    mCalls.push_back({DrawCall::Kind::FillCircle, color,
+                      {x - radius, y - radius, x + radius, y + radius}, ""});
   }
   void DrawText(const IText& text, const char* string, const IRECT& rect)
   {
@@ -142,6 +189,8 @@ public:
   virtual ~IParam() = default;
   virtual double ToNormalized(double value) const = 0;
   virtual double FromNormalized(double normalized) const = 0;
+  virtual int NDisplayTexts() const { return 0; }
+  virtual const char* GetDisplayText(int) const { return ""; }
 };
 
 // Simple stepped int param stand-in (1..20 like kResolutionHz).
@@ -153,6 +202,13 @@ public:
   double FromNormalized(double normalized) const override
   {
     return mMinimum + normalized * (mMaximum - mMinimum);
+  }
+  int NDisplayTexts() const override { return mMaximum - mMinimum + 1; }
+  const char* GetDisplayText(int value) const override
+  {
+    static char text[16];
+    std::snprintf(text, sizeof(text), "%d", mMinimum + value);
+    return text;
   }
 
 private:
@@ -178,12 +234,34 @@ public:
       mParams.push_back(nullptr);
     }
   }
+  IControl(const igraphics::IRECT& bounds, int paramIdx)
+  : mRECT(bounds), mTargetRECT(bounds)
+  {
+    mVals.push_back(Val{paramIdx, 0.0});
+    mParams.push_back(nullptr);
+  }
+  IControl(const igraphics::IRECT& bounds)
+  : mRECT(bounds), mTargetRECT(bounds)
+  {
+  }
   virtual ~IControl() = default;
 
   virtual void Draw(igraphics::IGraphics& graphics) = 0;
+  virtual void OnMouseDown(float, float, const igraphics::IMouseMod&) {}
+  virtual void OnMouseOver(float, float, const igraphics::IMouseMod&) {}
+  virtual void OnMouseOut() {}
+  virtual void OnAttached() {}
+  virtual void OnResize() {}
+  virtual void OnMsgFromDelegate(int, int, const void*) {}
+  virtual void Hide(bool hide) { mHidden = hide; }
+  bool IsHidden() const { return mHidden; }
+  void SetDirty(bool) {}
+  void SetValueFromUserInput(double normalized, int valIdx = 0) { SetValue(normalized, valIdx); }
 
   const igraphics::IRECT& GetRECT() const { return mRECT; }
   const igraphics::IRECT& TargetRECT() const { return mTargetRECT; }
+  int GetTag() const { return mTag; }
+  void SetTestTag(int tag) { mTag = tag; }
 
   // Mirrors IGraphics::SetTargetAndDrawRECTs: only the target rect changes here.
   void SetTargetAndDrawRECTs(const igraphics::IRECT& bounds) { mTargetRECT = bounds; }
@@ -194,6 +272,8 @@ public:
   // Null until SetDelegate() is called, matching the real IControl (mDelegate defaults null).
   void SetDelegate(IControl* delegateOwner) { mDelegate = delegateOwner; }
   IControl* GetDelegate() const { return mDelegate; }
+  void BeginInformHostOfParamChangeFromUI(int) {}
+  void EndInformHostOfParamChangeFromUI(int) {}
   void SetGraphics(igraphics::IGraphics* graphics) { mGraphics = graphics; }
   igraphics::IGraphics* GetUI() const { return mGraphics; }
 
@@ -225,20 +305,239 @@ protected:
   IControl* mDelegate = nullptr;
   igraphics::IGraphics* mGraphics = nullptr;
   bool mIgnoreMouse = false;
+  bool mHidden = false;
+  int mTag = -1;
   std::vector<Val> mVals;
   std::vector<const IParam*> mParams;
+};
+
+class IContainerBase : public IControl
+{
+public:
+  using AttachFunc = std::function<void(IContainerBase*, const igraphics::IRECT&)>;
+  using ResizeFunc = std::function<void(IContainerBase*, const igraphics::IRECT&)>;
+
+  IContainerBase(const igraphics::IRECT& bounds, AttachFunc attachFunc,
+                 ResizeFunc resizeFunc = nullptr)
+  : IControl(bounds)
+  , mAttachFunc(std::move(attachFunc))
+  , mResizeFunc(std::move(resizeFunc))
+  {
+  }
+
+  IContainerBase(const igraphics::IRECT& bounds)
+  : IControl(bounds)
+  {
+  }
+
+  IContainerBase(const igraphics::IRECT& bounds, int paramIdx)
+  : IControl(bounds, paramIdx)
+  {
+  }
+
+  void OnAttached() override
+  {
+    if (mAttachFunc)
+      mAttachFunc(this, mRECT);
+    OnResize();
+  }
+
+  void OnResize() override
+  {
+    if (mResizeFunc)
+      mResizeFunc(this, mRECT);
+  }
+
+  void Hide(bool hide) override
+  {
+    IControl::Hide(hide);
+    for (IControl* child : mChildren)
+      child->Hide(hide);
+  }
+
+  IControl* AddChildControl(IControl* child, int tag = -1, const char* = "")
+  {
+    child->SetTestTag(tag);
+    child->SetDelegate(this);
+    child->SetGraphics(mGraphics);
+    mChildren.push_back(child);
+    mChildTags.push_back(tag);
+    return child;
+  }
+
+  int NChildren() const { return static_cast<int>(mChildren.size()); }
+
+  void ForAllChildrenFunc(std::function<void(int, IControl*)> func)
+  {
+    for (int i = 0; i < NChildren(); ++i)
+      func(i, mChildren[static_cast<std::size_t>(i)]);
+  }
+
+protected:
+  IControl* GetChildByTag(int tag) const
+  {
+    for (std::size_t i = 0; i < mChildTags.size(); ++i)
+    {
+      if (mChildTags[i] == tag)
+        return mChildren[i];
+    }
+    return nullptr;
+  }
+
+private:
+  AttachFunc mAttachFunc;
+  ResizeFunc mResizeFunc;
+  std::vector<IControl*> mChildren;
+  std::vector<int> mChildTags;
 };
 }  // namespace iplug
 
 namespace iplug::igraphics
 {
 using IControl = iplug::IControl;
+using IContainerBase = iplug::IContainerBase;
 }
 
 
-// Parameter index the control links to. The real value is kResolutionHz from RebowPlugin.h;
-// the exact number is irrelevant here because the control only ever reads valIdx 0.
-inline constexpr int kResolutionHz = 25;
+enum ERebowParams
+{
+  kExpressionCC = 0,
+  kExpressionMin,
+  kExpressionMax,
+  kDynamicsCC,
+  kDynamicsMin,
+  kDynamicsMax,
+  kExpressionAttackMs,
+  kExpressionDecayMs,
+  kNoteLength,
+  kDynamicsAttackMs,
+  kDynamicsDecayMs,
+  kExpressionRetrigger,
+  kExpressionBlendTimeMs,
+  kExpressionBlendShape,
+  kDynamicsRetrigger,
+  kDynamicsBlendTimeMs,
+  kDynamicsBlendShape,
+  kExpressionAttackShape,
+  kExpressionDecayShape,
+  kDynamicsAttackShape,
+  kDynamicsDecayShape,
+  kExpressionVelocityToAttackShape,
+  kDynamicsVelocityToAttackShape,
+  kExpressionVelocityToAttackTime,
+  kDynamicsVelocityToAttackTime,
+  kResolutionHz,
+  kExpressionMute,
+  kExpressionSolo,
+  kDynamicsMute,
+  kDynamicsSolo,
+  kNumRebowParams
+};
+
+struct RebowDisplayData
+{
+  std::array<float, 16> expressionVelocity{};
+  std::array<float, 16> dynamicsVelocity{};
+  std::array<unsigned char, 16> expressionActive{};
+  std::array<unsigned char, 16> dynamicsActive{};
+  std::array<float, 16> expressionAge{};
+  std::array<float, 16> dynamicsAge{};
+  std::array<float, 16> expression{};
+  std::array<float, 16> dynamics{};
+  std::array<unsigned char, 16> expressionBlend{};
+  std::array<unsigned char, 16> dynamicsBlend{};
+  std::array<float, 16> expressionBlendValue{};
+  std::array<float, 16> dynamicsBlendValue{};
+  int lastNoteChannel = -1;
+};
+
+enum ERebowControlTags
+{
+  kCtrlTagRebowUI = 0,
+  kCtrlTagRebowTitle,
+  kCtrlTagRebowGraph,
+  kCtrlTagRebowResolution,
+  kCtrlTagRebowBehaviour,
+  kCtrlTagRebowBackground,
+  kCtrlTagRebowExpressionCurveParameters,
+  kCtrlTagRebowExpressionTimeBar,
+  kCtrlTagRebowExpressionShapeBar,
+  kCtrlTagRebowDynamicsTimeBar,
+  kCtrlTagRebowDynamicsShapeBar,
+  kCtrlTagRebowValueExpressionCC,
+  kCtrlTagRebowValueExpressionMin,
+  kCtrlTagRebowValueExpressionMax,
+  kCtrlTagRebowValueExpressionAttackMs,
+  kCtrlTagRebowValueExpressionDecayMs,
+  kCtrlTagRebowValueDynamicsCC,
+  kCtrlTagRebowValueDynamicsMin,
+  kCtrlTagRebowValueDynamicsMax,
+  kCtrlTagRebowValueDynamicsAttackMs,
+  kCtrlTagRebowValueDynamicsDecayMs,
+  kCtrlTagRebowValueExpressionBlendTimeMs,
+  kCtrlTagRebowValueDynamicsBlendTimeMs,
+  kCtrlTagRebowShapeExpressionAttack,
+  kCtrlTagRebowShapeExpressionDecay,
+  kCtrlTagRebowShapeDynamicsAttack,
+  kCtrlTagRebowShapeDynamicsDecay,
+  kCtrlTagRebowShapeExpressionBlend,
+  kCtrlTagRebowShapeDynamicsBlend,
+  kCtrlTagRebowMenuExpressionRetrigger,
+  kCtrlTagRebowMenuDynamicsRetrigger,
+  kCtrlTagRebowMenuNoteLength,
+  kCtrlTagRebowExpressionMute,
+  kCtrlTagRebowExpressionSolo,
+  kCtrlTagRebowDynamicsMute,
+  kCtrlTagRebowDynamicsSolo,
+  kCtrlTagRebowExpressionTab,
+  kCtrlTagRebowBehaviourTab
+};
+
+inline RebowOutputParameters RebowGraphOutput(
+  const std::function<int(int)>& raw, bool expression,
+  int velocityScaleMode, int velocityScaleRatio)
+{
+  RebowOutputParameters output{
+    raw(expression ? kExpressionCC : kDynamicsCC),
+    raw(expression ? kExpressionMin : kDynamicsMin),
+    raw(expression ? kExpressionMax : kDynamicsMax),
+    raw(expression ? kExpressionAttackMs : kDynamicsAttackMs),
+    raw(expression ? kExpressionDecayMs : kDynamicsDecayMs),
+    raw(expression ? kExpressionAttackShape : kDynamicsAttackShape),
+    raw(expression ? kExpressionDecayShape : kDynamicsDecayShape),
+    raw(expression ? kExpressionVelocityToAttackShape : kDynamicsVelocityToAttackShape),
+    raw(expression ? kExpressionVelocityToAttackTime : kDynamicsVelocityToAttackTime),
+    raw(expression ? kExpressionRetrigger : kDynamicsRetrigger),
+    raw(expression ? kExpressionBlendTimeMs : kDynamicsBlendTimeMs),
+    raw(expression ? kExpressionBlendShape : kDynamicsBlendShape)
+  };
+  output.velocityScaleMode = velocityScaleMode;
+  output.velocityScaleRatio = velocityScaleRatio;
+  return output;
+}
+
+namespace iplug
+{
+class IByteStream
+{
+public:
+  IByteStream(const void*, int) {}
+  template<typename T>
+  void Get(T*, int) {}
+};
+
+template<int N1, typename T>
+struct ISenderData
+{
+  T vals[N1];
+};
+
+template<int N1, int N2, typename T>
+struct ISender
+{
+  static constexpr int kUpdateMessage = 1;
+};
+}
 
 class RebowUIControl
 {

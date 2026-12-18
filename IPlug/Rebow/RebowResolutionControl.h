@@ -6,11 +6,15 @@
 #include <functional>
 
 #if !defined(REBOW_CONTROL_TEST)
+#if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
 #include "RebowColors.h"
 #include "RebowPlugin.h"
 #include "RebowUIControl.h"
+#else
+#include "IRebowColours.h"
+#endif
 #else
 #include "IRebowColours.h"
 #endif

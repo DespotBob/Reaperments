@@ -1,0 +1,370 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <functional>
+
+#if !defined(REBOW_CONTROL_TEST)
+#include "IPlug_include_in_plug_hdr.h"
+#include "IControls.h"
+#include "IRebowColours.h"
+#include "RebowColors.h"
+#include "RebowPlugin.h"
+#else
+#include "IRebowColours.h"
+#endif
+#include "RebowVelocityBarControl.h"
+#include "RebowValueBoxControl.h"
+#include "RebowShapeBoxControl.h"
+#include "RebowMenuBoxControl.h"
+#include "RebowToggleButtonControl.h"
+
+#if IPLUG_EDITOR
+class RebowExpressionCurveParametersControl final : public iplug::igraphics::IContainerBase
+{
+public:
+  static constexpr float kDesignWidth = 860.0f;
+  static constexpr float kDesignHeight = 410.0f;
+
+  RebowExpressionCurveParametersControl(const iplug::igraphics::IRECT& bounds,
+                                        const IRebowColours<iplug::igraphics::IColor>& colours,
+                                        std::function<double()> noteLength,
+                                        std::function<bool(int)> parameterHovered,
+                                        std::function<int()> getVelocityScaleMode,
+                                        std::function<int()> getVelocityScaleRatio)
+  : IContainerBase(bounds,
+                   [=](iplug::igraphics::IContainerBase* container,
+                       const iplug::igraphics::IRECT& containerBounds) {
+                     static_cast<RebowExpressionCurveParametersControl*>(container)
+                       ->AttachChildren(containerBounds);
+                   })
+  , mColours(colours)
+  , mNoteLength(std::move(noteLength))
+  , mParameterHovered(std::move(parameterHovered))
+  , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
+  , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
+  {
+    SetIgnoreMouse(true);
+  }
+
+  static iplug::igraphics::IRECT BoundsFor(const iplug::igraphics::IRECT& editorBounds)
+  {
+    return editorBounds;
+  }
+
+  bool IsVisible() const { return mVisible; }
+
+  void SetVisible(bool visible)
+  {
+    mVisible = visible;
+    Hide(!visible);
+    if (mVisibleChanged)
+      mVisibleChanged(mVisible);
+    SetDirty(false);
+  }
+
+  void SetVisibleChangedFunc(std::function<void(bool)> func)
+  {
+    mVisibleChanged = std::move(func);
+  }
+
+  void OnAttached() override
+  {
+    IContainerBase::OnAttached();
+  }
+
+  void Draw(iplug::igraphics::IGraphics& graphics) override
+  {
+    if (!mVisible)
+      return;
+
+    UpdateScale();
+    Text(graphics, "Expr", 12, 62, 11, mColours.Expression(),
+         iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "CC", 156, 46, 11, mColours.MutedDark(),
+         iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "Min", 218, 46, 11, mColours.MutedDark(),
+         iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "Max", 280, 46, 11, mColours.MutedDark(),
+         iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(),
+         iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "Blend", 784, 46, 11, mColours.Muted(),
+         iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Shape", 829, 46, 11, mColours.Muted(),
+         iplug::igraphics::EAlign::Center, true);
+
+    Text(graphics, "Drag a value left/right to change it.", 12, 114, 9,
+         mColours.Muted(), iplug::igraphics::EAlign::Near);
+    Text(graphics, "Double-click a value to reset it.", 12, 126, 9,
+         mColours.Muted(), iplug::igraphics::EAlign::Near);
+  }
+
+private:
+  void AttachChildren(const iplug::igraphics::IRECT& bounds)
+  {
+    AddChildControl(new RebowToggleButtonControl(
+                      RebowToggleButtonControl::BoundsFor(bounds, 100, 56),
+                      kExpressionMute, "M", mColours.Expression(), mColours,
+                      [this]() { return mParameterHovered(kExpressionMute); }),
+                    kCtrlTagRebowExpressionMute);
+    AddChildControl(new RebowToggleButtonControl(
+                      RebowToggleButtonControl::BoundsFor(bounds, 128, 56),
+                      kExpressionSolo, "S", mColours.Expression(), mColours,
+                      [this]() { return mParameterHovered(kExpressionSolo); }),
+                    kCtrlTagRebowExpressionSolo);
+
+    AddChildControl(new RebowVelocityBarControl(
+                      RebowVelocityBarControl::BoundsFor(bounds, 338, 56, 22),
+                      kExpressionVelocityToAttackTime, 22, 0, mColours, true),
+                    kCtrlTagRebowExpressionTimeBar);
+
+    AddChildControl(new RebowVelocityBarControl(
+                      RebowVelocityBarControl::BoundsFor(bounds, 410, 56, 22),
+                      kExpressionVelocityToAttackShape, 22, 50, mColours, true),
+                    kCtrlTagRebowExpressionShapeBar);
+
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 156, 56),
+                      kExpressionCC, mColours.Expression(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionCC); }, mColours),
+                    kCtrlTagRebowValueExpressionCC);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 218, 56),
+                      kExpressionMin, mColours.Expression(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionMin); }, mColours),
+                    kCtrlTagRebowValueExpressionMin);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 280, 56),
+                      kExpressionMax, mColours.Expression(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionMax); }, mColours),
+                    kCtrlTagRebowValueExpressionMax);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 350, 56),
+                      kExpressionAttackMs, mColours.Expression(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionAttackMs); }, mColours),
+                    kCtrlTagRebowValueExpressionAttackMs);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 450, 56),
+                      kExpressionDecayMs, mColours.Expression(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionDecayMs); }, mColours),
+                    kCtrlTagRebowValueExpressionDecayMs);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 772, 56),
+                      kExpressionBlendTimeMs, mColours.Text(), mNoteLength,
+                      [this]() { return mParameterHovered(kExpressionBlendTimeMs); }, mColours),
+                    kCtrlTagRebowValueExpressionBlendTimeMs);
+
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 422, 56, 22),
+                      kExpressionAttackShape, 22, 0,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kExpressionAttackShape); }, mColours),
+                    kCtrlTagRebowShapeExpressionAttack);
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 512, 56, 22),
+                      kExpressionDecayShape, 22, 1,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kExpressionDecayShape); }, mColours),
+                    kCtrlTagRebowShapeExpressionDecay);
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 834, 56, 22),
+                      kExpressionBlendShape, 22, 2,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kExpressionBlendShape); }, mColours),
+                    kCtrlTagRebowShapeExpressionBlend);
+
+    AddChildControl(new RebowMenuBoxControl(
+                      RebowMenuBoxControl::BoundsFor(bounds, 646, 56, 120, 22),
+                      kExpressionRetrigger, "", false,
+                      [this]() { return mParameterHovered(kExpressionRetrigger); }, mColours),
+                    kCtrlTagRebowMenuExpressionRetrigger);
+
+    AddChildControl(new RebowVelocityBarControl(
+                      RebowVelocityBarControl::BoundsFor(bounds, 338, 86, 22),
+                      kDynamicsVelocityToAttackTime, 22, 0, mColours, false),
+                    kCtrlTagRebowDynamicsTimeBar);
+    AddChildControl(new RebowVelocityBarControl(
+                      RebowVelocityBarControl::BoundsFor(bounds, 410, 86, 22),
+                      kDynamicsVelocityToAttackShape, 22, 50, mColours, false),
+                    kCtrlTagRebowDynamicsShapeBar);
+
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 156, 86),
+                      kDynamicsCC, mColours.Dynamics(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsCC); }, mColours),
+                    kCtrlTagRebowValueDynamicsCC);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 218, 86),
+                      kDynamicsMin, mColours.Dynamics(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsMin); }, mColours),
+                    kCtrlTagRebowValueDynamicsMin);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 280, 86),
+                      kDynamicsMax, mColours.Dynamics(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsMax); }, mColours),
+                    kCtrlTagRebowValueDynamicsMax);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 350, 86),
+                      kDynamicsAttackMs, mColours.Dynamics(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsAttackMs); }, mColours),
+                    kCtrlTagRebowValueDynamicsAttackMs);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 450, 86),
+                      kDynamicsDecayMs, mColours.Dynamics(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsDecayMs); }, mColours),
+                    kCtrlTagRebowValueDynamicsDecayMs);
+    AddChildControl(new RebowValueBoxControl(
+                      RebowValueBoxControl::BoundsFor(bounds, 772, 86),
+                      kDynamicsBlendTimeMs, mColours.Text(), mNoteLength,
+                      [this]() { return mParameterHovered(kDynamicsBlendTimeMs); }, mColours),
+                    kCtrlTagRebowValueDynamicsBlendTimeMs);
+
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 422, 86, 22),
+                      kDynamicsAttackShape, 22, 0,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kDynamicsAttackShape); }, mColours),
+                    kCtrlTagRebowShapeDynamicsAttack);
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 512, 86, 22),
+                      kDynamicsDecayShape, 22, 1,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kDynamicsDecayShape); }, mColours),
+                    kCtrlTagRebowShapeDynamicsDecay);
+    AddChildControl(new RebowShapeBoxControl(
+                      RebowShapeBoxControl::BoundsFor(bounds, 834, 86, 22),
+                      kDynamicsBlendShape, 22, 2,
+                      mGetVelocityScaleMode, mGetVelocityScaleRatio,
+                      [this]() { return mParameterHovered(kDynamicsBlendShape); }, mColours),
+                    kCtrlTagRebowShapeDynamicsBlend);
+
+    AddChildControl(new RebowMenuBoxControl(
+                      RebowMenuBoxControl::BoundsFor(bounds, 646, 86, 120, 22),
+                      kDynamicsRetrigger, "", false,
+                      [this]() { return mParameterHovered(kDynamicsRetrigger); }, mColours),
+                    kCtrlTagRebowMenuDynamicsRetrigger);
+    AddChildControl(new RebowToggleButtonControl(
+                      RebowToggleButtonControl::BoundsFor(bounds, 100, 86),
+                      kDynamicsMute, "M", mColours.Dynamics(), mColours,
+                      [this]() { return mParameterHovered(kDynamicsMute); }),
+                    kCtrlTagRebowDynamicsMute);
+    AddChildControl(new RebowToggleButtonControl(
+                      RebowToggleButtonControl::BoundsFor(bounds, 128, 86),
+                      kDynamicsSolo, "S", mColours.Dynamics(), mColours,
+                      [this]() { return mParameterHovered(kDynamicsSolo); }),
+                    kCtrlTagRebowDynamicsSolo);
+  }
+
+  void UpdateScale()
+  {
+    mScaleX = std::max(0.01f, mRECT.W() / kDesignWidth);
+    mScaleY = std::max(0.01f, mRECT.H() / kDesignHeight);
+    mFontScale = std::min(mScaleX, mScaleY);
+    mOffsetX = mRECT.L;
+    mOffsetY = mRECT.T;
+  }
+
+  iplug::igraphics::IRECT S(float x, float y, float width, float height) const
+  {
+    return {mOffsetX + x * mScaleX, mOffsetY + y * mScaleY,
+            mOffsetX + (x + width) * mScaleX,
+            mOffsetY + (y + height) * mScaleY};
+  }
+
+  void Text(iplug::igraphics::IGraphics& graphics, const char* string,
+            float x, float y, float size, const iplug::igraphics::IColor& color,
+            iplug::igraphics::EAlign align, bool bold = false) const
+  {
+    const float lineHeight = size + 4.0f;
+    auto text = iplug::igraphics::IText(size * mFontScale, color, "Roboto-Regular",
+                                         align, iplug::igraphics::EVAlign::Middle);
+    if (bold)
+      text = text.WithFont("Roboto-Regular");
+    graphics.DrawText(text, string,
+                      S(x, y - lineHeight * 0.5f,
+                        align == iplug::igraphics::EAlign::Center ? 1 : 800 - x,
+                        lineHeight));
+  }
+
+  void OnResize() override
+  {
+    UpdateScale();
+    ForAllChildrenFunc([this](int, iplug::igraphics::IControl* child) {
+      if (child == nullptr)
+        return;
+
+      const int tag = child->GetTag();
+      if (tag == kCtrlTagRebowExpressionMute)
+        child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 100, 56));
+      else if (tag == kCtrlTagRebowExpressionSolo)
+        child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 128, 56));
+      else if (tag == kCtrlTagRebowDynamicsMute)
+        child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 100, 86));
+      else if (tag == kCtrlTagRebowDynamicsSolo)
+        child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 128, 86));
+      else if (tag == kCtrlTagRebowExpressionTimeBar)
+        child->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(mRECT, 338, 56, 22));
+      else if (tag == kCtrlTagRebowExpressionShapeBar)
+        child->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(mRECT, 410, 56, 22));
+      else if (tag == kCtrlTagRebowValueExpressionCC)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 156, 56));
+      else if (tag == kCtrlTagRebowValueExpressionMin)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 218, 56));
+      else if (tag == kCtrlTagRebowValueExpressionMax)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 280, 56));
+      else if (tag == kCtrlTagRebowValueExpressionAttackMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 350, 56));
+      else if (tag == kCtrlTagRebowValueExpressionDecayMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 450, 56));
+      else if (tag == kCtrlTagRebowValueExpressionBlendTimeMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 772, 56));
+      else if (tag == kCtrlTagRebowShapeExpressionAttack)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 422, 56, 22));
+      else if (tag == kCtrlTagRebowShapeExpressionDecay)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 512, 56, 22));
+      else if (tag == kCtrlTagRebowShapeExpressionBlend)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 834, 56, 22));
+      else if (tag == kCtrlTagRebowMenuExpressionRetrigger)
+        child->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(mRECT, 646, 56, 120, 22));
+      else if (tag == kCtrlTagRebowDynamicsTimeBar)
+        child->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(mRECT, 338, 86, 22));
+      else if (tag == kCtrlTagRebowDynamicsShapeBar)
+        child->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(mRECT, 410, 86, 22));
+      else if (tag == kCtrlTagRebowValueDynamicsCC)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 156, 86));
+      else if (tag == kCtrlTagRebowValueDynamicsMin)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 218, 86));
+      else if (tag == kCtrlTagRebowValueDynamicsMax)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 280, 86));
+      else if (tag == kCtrlTagRebowValueDynamicsAttackMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 350, 86));
+      else if (tag == kCtrlTagRebowValueDynamicsDecayMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 450, 86));
+      else if (tag == kCtrlTagRebowValueDynamicsBlendTimeMs)
+        child->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(mRECT, 772, 86));
+      else if (tag == kCtrlTagRebowShapeDynamicsAttack)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 422, 86, 22));
+      else if (tag == kCtrlTagRebowShapeDynamicsDecay)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 512, 86, 22));
+      else if (tag == kCtrlTagRebowShapeDynamicsBlend)
+        child->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(mRECT, 834, 86, 22));
+      else if (tag == kCtrlTagRebowMenuDynamicsRetrigger)
+        child->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(mRECT, 646, 86, 120, 22));
+    });
+  }
+
+  bool mVisible = false;
+  const IRebowColours<iplug::igraphics::IColor>& mColours;
+  std::function<void(bool)> mVisibleChanged;
+  std::function<double()> mNoteLength;
+  std::function<bool(int)> mParameterHovered;
+  std::function<int()> mGetVelocityScaleMode;
+  std::function<int()> mGetVelocityScaleRatio;
+  float mScaleX = 1.0f;
+  float mScaleY = 1.0f;
+  float mFontScale = 1.0f;
+  float mOffsetX = 0.0f;
+  float mOffsetY = 0.0f;
+};
+#endif

@@ -70,6 +70,7 @@ enum ERebowControlTags
   kCtrlTagRebowResolution,
   kCtrlTagRebowBehaviour,
   kCtrlTagRebowBackground,
+  kCtrlTagRebowExpressionCurveParameters,
   kCtrlTagRebowExpressionTimeBar,
   kCtrlTagRebowExpressionShapeBar,
   kCtrlTagRebowDynamicsTimeBar,
@@ -94,7 +95,13 @@ enum ERebowControlTags
   kCtrlTagRebowShapeDynamicsBlend,
   kCtrlTagRebowMenuExpressionRetrigger,
   kCtrlTagRebowMenuDynamicsRetrigger,
-  kCtrlTagRebowMenuNoteLength
+  kCtrlTagRebowMenuNoteLength,
+  kCtrlTagRebowExpressionMute,
+  kCtrlTagRebowExpressionSolo,
+  kCtrlTagRebowDynamicsMute,
+  kCtrlTagRebowDynamicsSolo,
+  kCtrlTagRebowExpressionTab,
+  kCtrlTagRebowBehaviourTab
 };
 
 class RebowPlugin final : public iplug::Plugin
