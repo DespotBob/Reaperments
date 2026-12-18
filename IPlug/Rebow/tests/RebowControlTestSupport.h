@@ -30,6 +30,7 @@
 namespace iplug
 {
 class IControl;
+class IControl;
 
 namespace igraphics
 {
@@ -109,6 +110,9 @@ struct DrawCall
 class IGraphics
 {
 public:
+  iplug::IControl* GetMouseCapture() const { return mMouseCapture; }
+  void SetMouseCapture(iplug::IControl* control) { mMouseCapture = control; }
+  void ReleaseMouseCapture() { mMouseCapture = nullptr; }
   void FillRect(const IColor& color, const IRECT& rect)
   {
     mCalls.push_back({DrawCall::Kind::FillRect, color, rect, ""});
@@ -142,6 +146,7 @@ public:
 
 private:
   std::vector<DrawCall> mCalls;
+  iplug::IControl* mMouseCapture = nullptr;
 };
 }  // namespace igraphics
 
@@ -253,6 +258,7 @@ public:
   virtual void OnAttached() {}
   virtual void OnResize() {}
   virtual void OnMsgFromDelegate(int, int, const void*) {}
+  virtual bool IsHit(float x, float y) const { return mTargetRECT.Contains(x, y); }
   virtual void Hide(bool hide) { mHidden = hide; }
   bool IsHidden() const { return mHidden; }
   void SetDirty(bool) {}
@@ -260,6 +266,8 @@ public:
 
   const igraphics::IRECT& GetRECT() const { return mRECT; }
   const igraphics::IRECT& TargetRECT() const { return mTargetRECT; }
+  const igraphics::IRECT& GetTargetRECT() const { return mTargetRECT; }
+  void SetTargetRECT(const igraphics::IRECT& bounds) { mTargetRECT = bounds; }
   int GetTag() const { return mTag; }
   void SetTestTag(int tag) { mTag = tag; }
 
@@ -285,6 +293,12 @@ public:
 
   void SetTestParam(int valIdx, const IParam* param) { SetParam(valIdx, param); }
   void ClearTestDelegate() { ClearDelegate(); }
+  int TestValueInt(int valIdx = 0) const
+  {
+    const IParam* param = GetParam(valIdx);
+    return param == nullptr ? 0 : static_cast<int>(std::lround(
+      param->FromNormalized(GetValue(valIdx))));
+  }
 
 protected:
   // Returns the linked param if a param is registered; otherwise null. The real IControl

@@ -45,6 +45,12 @@ public:
             editorBounds.T + 32 * scaleY};
   }
 
+  void RestoreState()
+  {
+    mMouseHovered = false;
+    SetDirty(false);
+  }
+
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     const bool active = mActive();

@@ -45,6 +45,7 @@ public:
   , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
   {
     SetIgnoreMouse(true);
+    mVisible = true;
   }
 
   static iplug::igraphics::IRECT BoundsFor(const iplug::igraphics::IRECT& editorBounds)
@@ -53,6 +54,11 @@ public:
   }
 
   bool IsVisible() const { return mVisible; }
+
+  void RestoreState()
+  {
+    SetVisible(true);
+  }
 
   void SetVisible(bool visible)
   {

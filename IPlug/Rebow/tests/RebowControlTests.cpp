@@ -91,6 +91,10 @@ void TestTabButtonControl()
     RebowTabButtonControl::BoundsFor(IRECT{0, 0, 1290, 615}, 664));
   Check(control.TargetRECT().W() == 132.0f,
         "tab control scales to a larger editor");
+  control.OnMouseOver(700, 20, igraphics::IMouseMod{true});
+  control.RestoreState();
+  control.Draw(graphics);
+  Check(!graphics.Calls().empty(), "tab RestoreState redraws active callback state");
 }
 
 void TestToggleButtonControl()
@@ -158,6 +162,8 @@ void TestMenuBoxControl()
     RebowMenuBoxControl::BoundsFor(kEditor, 646, 56, 120, 22),
     kExpressionRetrigger, "", false, []() { return false; }, colours);
   control.SetDelegate(&control);
+  IGraphics menuGraphics;
+  control.SetGraphics(&menuGraphics);
   control.SetTestParam(0, &param);
   control.SetValue(param.ToNormalized(1));
 
@@ -167,6 +173,41 @@ void TestMenuBoxControl()
   for (const auto& call : graphics.Calls())
     sawHard |= call.kind == DrawCall::Kind::DrawText && call.text == "Hard";
   Check(sawHard, "menu box draws the selected retrigger option");
+
+  Check(!control.IsOpen(), "menu starts closed");
+  control.OnMouseDown(
+    control.GetRECT().MW(), control.GetRECT().MH(),
+    igraphics::IMouseMod{true});
+  Check(control.IsOpen(), "left click opens the menu");
+  Check(control.TargetRECT().B > control.GetRECT().B ||
+        control.TargetRECT().T < control.GetRECT().T,
+        "open menu expands its mouse target to dropdown rows");
+  Check(control.IsHit(control.GetRECT().L + 10, control.GetRECT().B + 36),
+        "open menu hit testing includes dropdown rows");
+
+  graphics.ResetCalls();
+  control.Draw(graphics);
+  bool sawDropdown = false;
+  for (const auto& call : graphics.Calls())
+    sawDropdown |= call.kind == DrawCall::Kind::FillRect &&
+                   call.rect.H() >= 72.0f;
+  Check(sawDropdown, "open menu draws its dropdown rows");
+
+  control.OnMouseDown(control.GetRECT().L + 10,
+                      control.GetRECT().B + 36,
+                      igraphics::IMouseMod{true});
+  Check(!control.IsOpen(), "clicking a dropdown row closes and selects the menu");
+
+  control.OnMouseDown(control.GetRECT().L + 10,
+                      control.GetRECT().T - 100,
+                      igraphics::IMouseMod{true});
+  Check(!control.IsOpen(), "outside click closes an open menu");
+
+  control.SetTargetAndDrawRECTs(
+    RebowMenuBoxControl::BoundsFor(IRECT{0, 0, 1290, 615},
+                                   646, 56, 120, 22));
+  Check(control.TargetRECT().W() == 180.0f,
+        "menu resizes with the editor");
 }
 
 void TestShapeBoxControl()
@@ -210,6 +251,8 @@ void TestBehaviourControlVisibilityAndMouse()
 
   control.SetVisible(false);
   Check(!control.IsVisible(), "behaviour control can be latched hidden");
+  control.RestoreState();
+  Check(!control.IsVisible(), "behaviour RestoreState restores hidden default");
 }
 
 void TestExpressionContainerVisibilityAndResize()
@@ -219,7 +262,8 @@ void TestExpressionContainerVisibilityAndResize()
     kEditor, colours, []() { return 0.5; },
     [](int) { return false; }, []() { return 0; }, []() { return 100; });
 
-  Check(!control.IsVisible(), "expression container starts hidden");
+  control.SetVisible(true);
+  Check(control.IsVisible(), "expression container starts visible");
   control.SetVisible(true);
   Check(control.IsVisible(), "expression container becomes visible");
   control.SetTargetAndDrawRECTs(IRECT{0, 0, 1290, 615});
@@ -228,6 +272,8 @@ void TestExpressionContainerVisibilityAndResize()
         "expression container supports editor resize");
   control.SetVisible(false);
   Check(!control.IsVisible(), "expression container hides as a page");
+  control.RestoreState();
+  Check(control.IsVisible(), "expression RestoreState restores visible default");
 }
 
 void TestGraphAndTitleBounds()

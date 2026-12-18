@@ -121,7 +121,6 @@ public:
     Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
 
     DrawTooltip(graphics);
-    DrawDropdownMenu(graphics);
   }
 
   void OnMouseDown(float x, float y, const iplug::igraphics::IMouseMod& mod) override
@@ -150,25 +149,6 @@ public:
       return;
     }
 
-    if (mDropdownParam != iplug::kNoParameter)
-    {
-      const auto* param = GetParam(mDropdownParam);
-      const int count = param->NDisplayTexts();
-      for (int item = 0; item < count; ++item)
-      {
-        if (Hit(DropdownItemRect(item), x, y))
-        {
-          SetRaw(mDropdownParam, item);
-          mDropdownParam = iplug::kNoParameter;
-          SetDirty(false);
-          return;
-        }
-      }
-
-      mDropdownParam = iplug::kNoParameter;
-      SetDirty(false);
-      return;
-    }
 
     mDragParam = iplug::kNoParameter;
 
@@ -200,23 +180,6 @@ public:
         return;
       }
 
-      if (Hit(S(646, 56, 120, 22), x, y))
-      {
-        OpenDropdown(kExpressionRetrigger, 646, 56, 120, 22);
-        return;
-      }
-
-      if (Hit(S(646, 86, 120, 22), x, y))
-      {
-        OpenDropdown(kDynamicsRetrigger, 646, 86, 120, 22);
-        return;
-      }
-
-      if (Hit(S(720, 376, 120, 22), x, y))
-      {
-        OpenDropdown(kNoteLength, 720, 376, 120, 22);
-        return;
-      }
     }
   }
 
@@ -453,10 +416,6 @@ private:
       if (Hit(S(450, 150, 300, 30), mLastX, mLastY))
         return "Set the amount of velocity scaling applied.";
     }
-    if (mDropdownParam != iplug::kNoParameter && Hit(
-          S(mDropdownX, mDropdownY, mDropdownWidth,
-            mDropdownRowHeight * GetParam(mDropdownParam)->NDisplayTexts()), mLastX, mLastY))
-      return "Choose an option from this menu.";
 
     for (int parameter = 0; parameter < kNumRebowParams; ++parameter)
     {
@@ -534,11 +493,6 @@ private:
       if (Hit(S(450, 150, 300, 30), mLastX, mLastY))
         return -3;
     }
-    if (mDropdownParam != iplug::kNoParameter &&
-        Hit(S(mDropdownX, mDropdownY, mDropdownWidth,
-              mDropdownRowHeight * GetParam(mDropdownParam)->NDisplayTexts()),
-            mLastX, mLastY))
-      return mDropdownParam;
 
     for (int parameter = 0; parameter < kNumRebowParams; ++parameter)
     {
@@ -590,48 +544,6 @@ private:
                       text.c_str(), rect);
   }
 
-  void OpenDropdown(int parameter, float x, float y, float width, float height)
-  {
-    const int count = GetParam(parameter)->NDisplayTexts();
-    const float rowHeight = 24.0f;
-    const float menuHeight = rowHeight * count;
-    const float menuY = parameter == kNoteLength ? y - menuHeight : y + height;
-    mDropdownParam = parameter;
-    mDropdownX = x;
-    mDropdownY = std::max(0.0f, menuY);
-    mDropdownWidth = width;
-    mDropdownRowHeight = rowHeight;
-    SetDirty(false);
-  }
-
-  iplug::igraphics::IRECT DropdownItemRect(int item) const
-  {
-    return S(mDropdownX, mDropdownY + item * mDropdownRowHeight,
-             mDropdownWidth, mDropdownRowHeight);
-  }
-
-  void DrawDropdownMenu(iplug::igraphics::IGraphics& graphics)
-  {
-    if (mDropdownParam == iplug::kNoParameter)
-      return;
-
-    const auto* param = GetParam(mDropdownParam);
-    const int selected = Raw(mDropdownParam);
-    const auto menuBounds = S(mDropdownX, mDropdownY, mDropdownWidth,
-                              mDropdownRowHeight * param->NDisplayTexts());
-    graphics.FillRect(mColours.Panel(), menuBounds);
-    graphics.DrawRect(mColours.Border(), menuBounds);
-
-    for (int item = 0; item < param->NDisplayTexts(); ++item)
-    {
-      const auto row = DropdownItemRect(item).GetPadded(-1.0f);
-      if (item == selected || Hit(DropdownItemRect(item), mLastX, mLastY))
-        graphics.FillRect(mColours.Grid(), row);
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
-                                                 iplug::igraphics::EAlign::Near),
-                        param->GetDisplayText(item), row.GetPadded(-6.0f));
-    }
-  }
 
   bool HoverOrDrag(int parameter) const
   {
@@ -793,11 +705,6 @@ private:
   int mDragStartValue = 0;
   int mDragMinimum = 0;
   int mDragMaximum = 0;
-  int mDropdownParam = iplug::kNoParameter;
-  float mDropdownX = 0.0f;
-  float mDropdownY = 0.0f;
-  float mDropdownWidth = 0.0f;
-  float mDropdownRowHeight = 0.0f;
   bool mDecayShape = false;
   DragMode mDragMode = DragMode::Value;
   int mTooltipMode = 0;

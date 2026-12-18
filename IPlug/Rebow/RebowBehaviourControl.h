@@ -45,6 +45,11 @@ public:
 
   bool IsVisible() const { return mVisible; }
 
+  void RestoreState()
+  {
+    SetVisible(false);
+  }
+
   void SetVisible(bool visible)
   {
     mVisible = visible;
