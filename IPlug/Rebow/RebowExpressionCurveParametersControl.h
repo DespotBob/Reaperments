@@ -31,7 +31,8 @@ public:
                                         std::function<double()> noteLength,
                                         std::function<bool(int)> parameterHovered,
                                         std::function<int()> getVelocityScaleMode,
-                                        std::function<int()> getVelocityScaleRatio)
+                                        std::function<int()> getVelocityScaleRatio,
+                                        std::function<void(int, const iplug::igraphics::IRECT&)> openDropdown = nullptr)
   : IContainerBase(bounds,
                    [=](iplug::igraphics::IContainerBase* container,
                        const iplug::igraphics::IRECT& containerBounds) {
@@ -43,6 +44,7 @@ public:
   , mParameterHovered(std::move(parameterHovered))
   , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
   , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
+  , mOpenDropdown(std::move(openDropdown))
   {
     SetIgnoreMouse(true);
     mVisible = true;
@@ -183,7 +185,8 @@ private:
     AddChildControl(new RebowMenuBoxControl(
                       RebowMenuBoxControl::BoundsFor(bounds, 646, 56, 120, 22),
                       kExpressionRetrigger, "", false,
-                      [this]() { return mParameterHovered(kExpressionRetrigger); }, mColours),
+                      [this]() { return mParameterHovered(kExpressionRetrigger); }, mColours,
+                      mOpenDropdown),
                     kCtrlTagRebowMenuExpressionRetrigger);
 
     AddChildControl(new RebowVelocityBarControl(
@@ -248,7 +251,8 @@ private:
     AddChildControl(new RebowMenuBoxControl(
                       RebowMenuBoxControl::BoundsFor(bounds, 646, 86, 120, 22),
                       kDynamicsRetrigger, "", false,
-                      [this]() { return mParameterHovered(kDynamicsRetrigger); }, mColours),
+                      [this]() { return mParameterHovered(kDynamicsRetrigger); }, mColours,
+                      mOpenDropdown),
                     kCtrlTagRebowMenuDynamicsRetrigger);
     AddChildControl(new RebowToggleButtonControl(
                       RebowToggleButtonControl::BoundsFor(bounds, 100, 86),
@@ -367,6 +371,7 @@ private:
   std::function<bool(int)> mParameterHovered;
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
+  std::function<void(int, const iplug::igraphics::IRECT&)> mOpenDropdown;
   float mScaleX = 1.0f;
   float mScaleY = 1.0f;
   float mFontScale = 1.0f;

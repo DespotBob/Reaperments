@@ -198,7 +198,10 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       noteLength,
       [ui](int parameter) { return ui->IsParameterHovered(parameter); },
       [this]() { return mVelocityScaleMode; },
-      [this]() { return mVelocityScaleRatio; });
+      [this]() { return mVelocityScaleRatio; },
+      [ui](int parameter, const iplug::igraphics::IRECT& anchor) {
+        ui->OpenDropdown(parameter, anchor);
+      });
     graphics->AttachControl(expressionParameters, kCtrlTagRebowExpressionCurveParameters);
     expressionParameters->RestoreState();
     auto* behaviour = new RebowBehaviourControl(
@@ -226,7 +229,10 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22),
       kNoteLength, "NOTE LENGTH", true,
       [ui]() { return ui->IsParameterHovered(kNoteLength); },
-      mColours);
+      mColours,
+      [ui](int parameter, const iplug::igraphics::IRECT& anchor) {
+        ui->OpenDropdown(parameter, anchor);
+      });
     graphics->AttachControl(noteLengthMenu, kCtrlTagRebowMenuNoteLength);
     auto* expressionTab = new RebowTabButtonControl(
       RebowTabButtonControl::BoundsFor(bounds, 664),

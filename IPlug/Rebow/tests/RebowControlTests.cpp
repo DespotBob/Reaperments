@@ -158,9 +158,15 @@ void TestMenuBoxControl()
 {
   static RebowTestColours colours;
   SteppedIntParam param(0, 3);
+  bool openRequested = false;
+  igraphics::IRECT openAnchor;
   RebowMenuBoxControl control(
     RebowMenuBoxControl::BoundsFor(kEditor, 646, 56, 120, 22),
-    kExpressionRetrigger, "", false, []() { return false; }, colours);
+    kExpressionRetrigger, "", false, []() { return false; }, colours,
+    [&openRequested, &openAnchor](int, const igraphics::IRECT& anchor) {
+      openRequested = true;
+      openAnchor = anchor;
+    });
   control.SetDelegate(&control);
   IGraphics menuGraphics;
   control.SetGraphics(&menuGraphics);
@@ -174,34 +180,12 @@ void TestMenuBoxControl()
     sawHard |= call.kind == DrawCall::Kind::DrawText && call.text == "Hard";
   Check(sawHard, "menu box draws the selected retrigger option");
 
-  Check(!control.IsOpen(), "menu starts closed");
-  control.OnMouseDown(
-    control.GetRECT().MW(), control.GetRECT().MH(),
-    igraphics::IMouseMod{true});
-  Check(control.IsOpen(), "left click opens the menu");
-  Check(control.TargetRECT().B > control.GetRECT().B ||
-        control.TargetRECT().T < control.GetRECT().T,
-        "open menu expands its mouse target to dropdown rows");
-  Check(control.IsHit(control.GetRECT().L + 10, control.GetRECT().B + 36),
-        "open menu hit testing includes dropdown rows");
-
-  graphics.ResetCalls();
-  control.Draw(graphics);
-  bool sawDropdown = false;
-  for (const auto& call : graphics.Calls())
-    sawDropdown |= call.kind == DrawCall::Kind::FillRect &&
-                   call.rect.H() >= 72.0f;
-  Check(sawDropdown, "open menu draws its dropdown rows");
-
-  control.OnMouseDown(control.GetRECT().L + 10,
-                      control.GetRECT().B + 36,
-                      igraphics::IMouseMod{true});
-  Check(!control.IsOpen(), "clicking a dropdown row closes and selects the menu");
-
-  control.OnMouseDown(control.GetRECT().L + 10,
-                      control.GetRECT().T - 100,
-                      igraphics::IMouseMod{true});
-  Check(!control.IsOpen(), "outside click closes an open menu");
+  const auto buttonRect = control.GetRECT();
+  control.OnMouseDown(buttonRect.MW(), buttonRect.MH(), igraphics::IMouseMod{true});
+  Check(openRequested,
+        "left click asks the top-level UI to open the dropdown");
+  Check(openAnchor.W() == buttonRect.W(),
+        "dropdown uses the menu box as its anchor");
 
   control.SetTargetAndDrawRECTs(
     RebowMenuBoxControl::BoundsFor(IRECT{0, 0, 1290, 615},

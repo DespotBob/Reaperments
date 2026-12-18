@@ -255,8 +255,8 @@ public:
   virtual void OnMouseDown(float, float, const igraphics::IMouseMod&) {}
   virtual void OnMouseOver(float, float, const igraphics::IMouseMod&) {}
   virtual void OnMouseOut() {}
-  virtual void OnAttached() {}
   virtual void OnResize() {}
+  virtual void OnAttached() {}
   virtual void OnMsgFromDelegate(int, int, const void*) {}
   virtual bool IsHit(float x, float y) const { return mTargetRECT.Contains(x, y); }
   virtual void Hide(bool hide) { mHidden = hide; }
@@ -271,8 +271,11 @@ public:
   int GetTag() const { return mTag; }
   void SetTestTag(int tag) { mTag = tag; }
 
-  // Mirrors IGraphics::SetTargetAndDrawRECTs: only the target rect changes here.
-  void SetTargetAndDrawRECTs(const igraphics::IRECT& bounds) { mTargetRECT = bounds; }
+  void SetTargetAndDrawRECTs(const igraphics::IRECT& bounds)
+  {
+    mRECT = mTargetRECT = bounds;
+    OnResize();
+  }
 
   void SetIgnoreMouse(bool ignore) { mIgnoreMouse = ignore; }
   bool GetIgnoreMouse() const { return mIgnoreMouse; }

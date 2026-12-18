@@ -6,11 +6,15 @@
 #include <functional>
 #include <string>
 
+#if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
+#endif
 #include "MidiCC.h"
+#if !defined(REBOW_CONTROL_TEST)
 #include "RebowColors.h"
 #include "RebowPlugin.h"
+#endif
 #include "RebowBehaviourControl.h"
 #include "RebowExpressionCurveParametersControl.h"
 #include "RebowVelocityBarControl.h"
@@ -76,9 +80,32 @@ public:
     mExpressionCurveParametersControl = expressionParameters;
   }
 
+  void OpenDropdown(int parameter, const iplug::igraphics::IRECT& anchor)
+  {
+    UpdateScale();
+    const auto* param = GetParam(parameter);
+    if (param == nullptr)
+      return;
+
+    const int count = param->NDisplayTexts();
+    const float rowHeight = 24.0f * mScaleY;
+    const float menuHeight = rowHeight * count;
+    const float menuY = parameter == kNoteLength
+      ? anchor.T - menuHeight
+      : anchor.B;
+
+    mDropdownParam = parameter;
+    mDropdownX = anchor.L;
+    mDropdownY = std::max(mRECT.T, menuY);
+    mDropdownWidth = anchor.W();
+    mDropdownRowHeight = rowHeight;
+    SetDirty(false);
+  }
+
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     UpdateScale();
+    DrawDropdownMenu(graphics);
 
     if (mExpressionCurveParametersControl &&
         mExpressionCurveParametersControl->IsVisible())
@@ -149,6 +176,40 @@ public:
       return;
     }
 
+    if (mDropdownParam != iplug::kNoParameter)
+    {
+      const auto* param = GetParam(mDropdownParam);
+      if (param != nullptr)
+      {
+        for (int item = 0; item < param->NDisplayTexts(); ++item)
+        {
+          if (Hit(DropdownItemRect(item), x, y))
+          {
+            GetDelegate()->BeginInformHostOfParamChangeFromUI(mDropdownParam);
+            SetRaw(mDropdownParam, item);
+            GetDelegate()->EndInformHostOfParamChangeFromUI(mDropdownParam);
+            mDropdownParam = iplug::kNoParameter;
+            SetDirty(false);
+            return;
+          }
+        }
+      }
+      mDropdownParam = iplug::kNoParameter;
+      SetDirty(false);
+      return;
+    }
+
+    if (Hit(S(646, 56, 120, 22), x, y))
+    {
+      OpenDropdown(kExpressionRetrigger, S(646, 56, 120, 22));
+      return;
+    }
+
+    if (Hit(S(646, 86, 120, 22), x, y))
+    {
+      OpenDropdown(kDynamicsRetrigger, S(646, 86, 120, 22));
+      return;
+    }
 
     mDragParam = iplug::kNoParameter;
 
@@ -301,6 +362,8 @@ public:
    *  draws itself underneath this control and uses this for its hover highlight. */
   bool IsResolutionSliderHovered() const { return HoverOrDrag(kResolutionHz); }
 
+  bool IsDropdownOpen() const { return mDropdownParam != iplug::kNoParameter; }
+
 private:
 
   enum class DragMode { Value, Shape, Vertical, Horizontal };
@@ -328,6 +391,44 @@ private:
   static bool Hit(const iplug::igraphics::IRECT& rect, float x, float y)
   {
     return x >= rect.L && x < rect.R && y >= rect.T && y < rect.B;
+  }
+
+  iplug::igraphics::IRECT DropdownItemRect(int item) const
+  {
+    return {mDropdownX,
+            mDropdownY + item * mDropdownRowHeight,
+            mDropdownX + mDropdownWidth,
+            mDropdownY + (item + 1) * mDropdownRowHeight};
+  }
+
+  void DrawDropdownMenu(iplug::igraphics::IGraphics& graphics)
+  {
+    if (mDropdownParam == iplug::kNoParameter)
+      return;
+
+    const auto* param = GetParam(mDropdownParam);
+    if (param == nullptr)
+      return;
+
+    const auto menuBounds = iplug::igraphics::IRECT{
+      mDropdownX, mDropdownY,
+      mDropdownX + mDropdownWidth,
+      mDropdownY + mDropdownRowHeight * param->NDisplayTexts()};
+    graphics.FillRect(mColours.Panel(), menuBounds);
+    graphics.DrawRect(mColours.Border(), menuBounds);
+
+    const int selected = Raw(mDropdownParam);
+    for (int item = 0; item < param->NDisplayTexts(); ++item)
+    {
+      const auto row = DropdownItemRect(item).GetPadded(-1.0f);
+      if (item == selected || Hit(DropdownItemRect(item), mLastX, mLastY))
+        graphics.FillRect(mColours.Grid(), row);
+      graphics.DrawText(iplug::igraphics::IText(
+                          11 * mFontScale, mColours.Text(), "Roboto-Regular",
+                          iplug::igraphics::EAlign::Near),
+                        param->GetDisplayText(item),
+                        row.GetPadded(-6.0f));
+    }
   }
 
   void Text(iplug::igraphics::IGraphics& graphics, const char* string, float x, float y, float size,
@@ -705,6 +806,11 @@ private:
   int mDragStartValue = 0;
   int mDragMinimum = 0;
   int mDragMaximum = 0;
+  int mDropdownParam = iplug::kNoParameter;
+  float mDropdownX = 0.0f;
+  float mDropdownY = 0.0f;
+  float mDropdownWidth = 0.0f;
+  float mDropdownRowHeight = 0.0f;
   bool mDecayShape = false;
   DragMode mDragMode = DragMode::Value;
   int mTooltipMode = 0;
