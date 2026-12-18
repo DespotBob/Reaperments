@@ -8,6 +8,7 @@
 
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
+#include "RebowBehaviourControl.h"
 #include "RebowGraphControl.h"
 #include "RebowResolutionControl.h"
 #include "RebowUIControl.h"
@@ -106,6 +107,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         graph->SetTargetAndDrawRECTs(RebowGraphControl::BoundsFor(bounds));
       if (auto* resolution = graphics->GetControlWithTag(kCtrlTagRebowResolution))
         resolution->SetTargetAndDrawRECTs(RebowResolutionControl::BoundsFor(bounds));
+      if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
+        behaviour->SetTargetAndDrawRECTs(RebowBehaviourControl::BoundsFor(bounds));
       if (auto* title = graphics->GetControlWithTag(kCtrlTagRebowTitle))
         title->SetTargetAndDrawRECTs(bounds);
       return;
@@ -140,11 +143,17 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
     // page then covers it, and the UI control keeps handling all input in its area.
     auto* resolution = new RebowResolutionControl(RebowResolutionControl::BoundsFor(bounds), mColours);
     graphics->AttachControl(resolution, kCtrlTagRebowResolution);
+    auto* behaviour = new RebowBehaviourControl(
+      RebowBehaviourControl::BoundsFor(bounds),
+      [this]() { return mVelocityScaleMode; },
+      [this](int mode) { mVelocityScaleMode = mode; },
+      [this]() { return mVelocityScaleRatio; },
+      [this](int ratio) { mVelocityScaleRatio = ratio; });
+    graphics->AttachControl(behaviour, kCtrlTagRebowBehaviour);
     auto* ui = new RebowUIControl(bounds, noteLength,
                                   [this]() { return mVelocityScaleMode; },
-                                  [this](int mode) { mVelocityScaleMode = mode; },
-                                  [this]() { return mVelocityScaleRatio; },
-                                  [this](int ratio) { mVelocityScaleRatio = ratio; });
+                                  [this]() { return mVelocityScaleRatio; });
+    ui->SetBehaviourControl(behaviour);
     resolution->SetHoverFunc([ui]() { return ui->IsResolutionSliderHovered(); });
     graphics->AttachControl(ui, kCtrlTagRebowUI);
     // Attached last so the title draws above the other controls.

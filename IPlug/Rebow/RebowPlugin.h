@@ -67,7 +67,8 @@ enum ERebowControlTags
   kCtrlTagRebowUI = 0,
   kCtrlTagRebowTitle,
   kCtrlTagRebowGraph,
-  kCtrlTagRebowResolution
+  kCtrlTagRebowResolution,
+  kCtrlTagRebowBehaviour
 };
 
 class RebowPlugin final : public iplug::Plugin

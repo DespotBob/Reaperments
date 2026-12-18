@@ -51,6 +51,7 @@ if(REBOW_BUILD_PLUGIN)
       RebowOutputParameters.h
       RebowColors.h
       IRebowColours.h
+      RebowBehaviourControl.h
       RebowGraphControl.h
       RebowResolutionControl.h
       RebowUIControl.h

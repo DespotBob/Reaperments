@@ -11,6 +11,7 @@
 #include "MidiCC.h"
 #include "RebowColors.h"
 #include "RebowPlugin.h"
+#include "RebowBehaviourControl.h"
 
 #if IPLUG_EDITOR
 /** Builds the output-curve spec for one of the two outputs. Shared by the graph preview
@@ -43,9 +44,7 @@ public:
   RebowUIControl(const iplug::igraphics::IRECT& bounds,
                  std::function<double()> noteLength,
                  std::function<int()> getVelocityScaleMode,
-                 std::function<void(int)> setVelocityScaleMode,
-                 std::function<int()> getVelocityScaleRatio,
-                 std::function<void(int)> setVelocityScaleRatio)
+                 std::function<int()> getVelocityScaleRatio)
   : IControl(bounds, {
       kExpressionCC, kExpressionMin, kExpressionMax, kDynamicsCC, kDynamicsMin, kDynamicsMax,
       kExpressionAttackMs, kExpressionDecayMs, kNoteLength, kDynamicsAttackMs, kDynamicsDecayMs,
@@ -59,24 +58,23 @@ public:
     })
   , mNoteLength(std::move(noteLength))
    , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
-   , mSetVelocityScaleMode(std::move(setVelocityScaleMode))
    , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
-   , mSetVelocityScaleRatio(std::move(setVelocityScaleRatio))
   {
+  }
+
+  void SetBehaviourControl(RebowBehaviourControl* behaviour)
+  {
+    mBehaviourControl = behaviour;
   }
 
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     UpdateScale();
 
-    if (mBehaviourPage)
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
-      // Paint over the graph control that sits underneath this control.
-      graphics.FillRect(Colours::Background, mRECT);
       BehaviourButton(graphics);
-      DrawBehaviourPage(graphics);
       DrawTooltip(graphics);
-      DrawDropdownMenu(graphics);
       return;
     }
     BehaviourButton(graphics);
@@ -145,42 +143,17 @@ public:
 
     if (Hit(S(760, 8, 88, 24), x, y))
     {
-      mBehaviourPage = !mBehaviourPage;
+      if (mBehaviourControl)
+        mBehaviourControl->SetVisible(!mBehaviourControl->IsVisible());
       mDropdownParam = iplug::kNoParameter;
       SetDirty(false);
       return;
     }
 
-    if (mBehaviourPage)
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
-      if (Hit(S(250, 150, 180, 30), x, y))
+      if (mBehaviourControl->HandleMouseDown(x, y))
       {
-        mBehaviourDropdownOpen = !mBehaviourDropdownOpen;
-        SetDirty(false);
-        return;
-      }
-      if (mBehaviourDropdownOpen)
-      {
-        for (int item = 0; item < 3; ++item)
-        {
-          if (Hit(S(250, 180 + item * 30, 180, 30), x, y))
-          {
-            mSetVelocityScaleMode(item);
-            mBehaviourDropdownOpen = false;
-            SetDirty(false);
-            return;
-          }
-        }
-        mBehaviourDropdownOpen = false;
-      }
-      if (Hit(S(450, 150, 300, 30), x, y))
-      {
-        const int ratio = std::clamp(
-          static_cast<int>(std::lround((x - mOffsetX - 450 * mScaleX) * 400 /
-                                       (300 * mScaleX))),
-          0, 400);
-        mSetVelocityScaleRatio(ratio);
-        mBehaviourRatioDragging = true;
         SetDirty(false);
         return;
       }
@@ -265,14 +238,12 @@ public:
 
   void OnMouseDrag(float x, float y, float, float, const iplug::igraphics::IMouseMod&) override
   {
-    if (mBehaviourRatioDragging)
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
-      const int ratio = std::clamp(
-        static_cast<int>(std::lround((x - mOffsetX - 450 * mScaleX) * 400 /
-                                     (300 * mScaleX))),
-        0, 400);
-      mSetVelocityScaleRatio(ratio);
-      SetDirty(false);
+      if (mBehaviourControl->HandleMouseDrag(x, y))
+      {
+        SetDirty(false);
+      }
       return;
     }
     if (mDragParam == iplug::kNoParameter)
@@ -310,7 +281,8 @@ public:
 
   void OnMouseUp(float, float, const iplug::igraphics::IMouseMod&) override
   {
-    mBehaviourRatioDragging = false;
+    if (mBehaviourControl)
+      mBehaviourControl->HandleMouseUp();
     EndDrag();
   }
 
@@ -340,6 +312,8 @@ public:
   void OnMouseOver(float x, float y, const iplug::igraphics::IMouseMod&) override
   {
     IControl::OnMouseOver(x, y, iplug::igraphics::IMouseMod());
+    if (mBehaviourControl)
+      mBehaviourControl->SetMousePosition(x, y);
     if (std::abs(x - mLastX) > 1.0f || std::abs(y - mLastY) > 1.0f)
     {
       mLastX = x;
@@ -352,6 +326,8 @@ public:
   {
     mLastX = -1.0f;
     mLastY = -1.0f;
+    if (mBehaviourControl)
+      mBehaviourControl->SetMousePosition(-1.0f, -1.0f);
     IControl::OnMouseOut();
     SetDirty(false);
   }
@@ -488,61 +464,13 @@ private:
   void BehaviourButton(iplug::igraphics::IGraphics& graphics)
   {
     const auto rect = S(760, 8, 88, 24);
-    graphics.FillRect(mBehaviourPage ? Colours::Expression : Colours::Panel, rect);
-    graphics.DrawRect(Hit(rect, mLastX, mLastY) || mBehaviourPage ? Colours::Text : Colours::Border, rect);
+    const bool visible = mBehaviourControl && mBehaviourControl->IsVisible();
+    graphics.FillRect(visible ? Colours::Expression : Colours::Panel, rect);
+    graphics.DrawRect(Hit(rect, mLastX, mLastY) || visible ? Colours::Text : Colours::Border, rect);
     graphics.DrawText(iplug::igraphics::IText(11 * mFontScale,
-                                               mBehaviourPage ? Colours::Panel : Colours::Text,
+                                               visible ? Colours::Panel : Colours::Text,
                                                "Roboto-Regular"),
                       "Behaviour", rect);
-  }
-
-  void DrawBehaviourPage(iplug::igraphics::IGraphics& graphics)
-  {
-    Text(graphics, "BEHAVIOUR", 12, 62, 14, Colours::Text, iplug::igraphics::EAlign::Near, true);
-    Text(graphics, "Velocity Scaling", 12, 166, 11, Colours::MutedDark,
-         iplug::igraphics::EAlign::Near, true);
-
-    const static std::array<const char*, 3> modeNames{"Factor", "Log", "Exp"};
-    const int mode = mGetVelocityScaleMode();
-    const int ratio = mGetVelocityScaleRatio();
-
-    const auto modeRect = S(250, 150, 180, 30);
-    graphics.FillRect(Colours::Panel, modeRect);
-    graphics.DrawRect(Hit(modeRect, mLastX, mLastY) ? Colours::Text : Colours::Border, modeRect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Near),
-                      modeNames[std::clamp(mode, 0, 2)], modeRect.GetPadded(-8));
-    Text(graphics, "Scaling", 250, 138, 10, Colours::Muted,
-         iplug::igraphics::EAlign::Near, true);
-
-    if (mBehaviourDropdownOpen)
-    {
-      for (int item = 0; item < 3; ++item)
-      {
-        const auto row = S(250, 180 + item * 30, 180, 30);
-        if (item == mode || Hit(row, mLastX, mLastY))
-          graphics.FillRect(Colours::Grid, row);
-        graphics.DrawRect(Colours::Border, row);
-        graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
-                                                   iplug::igraphics::EAlign::Near),
-                          modeNames[item], row.GetPadded(-8));
-      }
-    }
-
-    const auto ratioRect = S(450, 150, 300, 30);
-    const float fraction = std::clamp(ratio / 400.0f, 0.0f, 1.0f);
-    graphics.FillRect(Colours::Panel, ratioRect);
-    graphics.FillRect(Colours::Expression.WithOpacity(0.35f),
-                      S(450, 150, 300 * fraction, 30));
-    graphics.FillRect(Colours::Expression,
-                      S(450 + 300 * fraction - 2, 150, 4, 30));
-    graphics.DrawRect(Hit(ratioRect, mLastX, mLastY) ? Colours::Text : Colours::Border, ratioRect);
-    char ratioText[32];
-    std::snprintf(ratioText, sizeof(ratioText), "Ratio %d%%", ratio);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"),
-                      ratioText, ratioRect);
-    Text(graphics, "Ratio", 450, 138, 10, Colours::Muted,
-         iplug::igraphics::EAlign::Near, true);
   }
 
   void Header(iplug::igraphics::IGraphics& graphics, int column, float x, float width, const char* label)
@@ -568,7 +496,7 @@ private:
 
   std::string HoverDescription() const
   {
-    if (mBehaviourPage)
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
       if (Hit(S(250, 150, 180, 30), mLastX, mLastY))
         return "Choose Factor, Log, or Exp velocity scaling.";
@@ -649,7 +577,7 @@ private:
 
   int HoveredParameter() const
   {
-    if (mBehaviourPage)
+    if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
       if (Hit(S(250, 150, 180, 30), mLastX, mLastY))
         return -2;
@@ -1056,13 +984,9 @@ private:
   bool mDecayShape = false;
   DragMode mDragMode = DragMode::Value;
   int mTooltipMode = 0;
-  bool mBehaviourPage = false;
-  bool mBehaviourDropdownOpen = false;
-  bool mBehaviourRatioDragging = false;
   std::function<int()> mGetVelocityScaleMode;
-  std::function<void(int)> mSetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
-  std::function<void(int)> mSetVelocityScaleRatio;
+  RebowBehaviourControl* mBehaviourControl = nullptr;
   RebowDisplayData mDisplayData;
 };
 
