@@ -8,6 +8,8 @@
 
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
+#include "RebowGraphControl.h"
+#include "RebowResolutionControl.h"
 #include "RebowUIControl.h"
 
 namespace
@@ -45,12 +47,6 @@ constexpr const char* kParamNames[kNumRebowParams] = {
   "Dynamics Solo"
 };
 
-#if IPLUG_DSP
-int ReadInt(const RebowPlugin& plugin, int parameter)
-{
-  return static_cast<int>(std::lround(plugin.GetParam(parameter)->Value()));
-}
-#endif
 }
 
 RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
@@ -106,29 +102,53 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
     {
       if (auto* ui = graphics->GetControlWithTag(kCtrlTagRebowUI))
         ui->SetTargetAndDrawRECTs(bounds);
+      if (auto* graph = graphics->GetControlWithTag(kCtrlTagRebowGraph))
+        graph->SetTargetAndDrawRECTs(RebowGraphControl::BoundsFor(bounds));
+      if (auto* resolution = graphics->GetControlWithTag(kCtrlTagRebowResolution))
+        resolution->SetTargetAndDrawRECTs(RebowResolutionControl::BoundsFor(bounds));
+      if (auto* title = graphics->GetControlWithTag(kCtrlTagRebowTitle))
+        title->SetTargetAndDrawRECTs(bounds);
       return;
     }
 
     graphics->SetLayoutOnResize(true);
     graphics->AttachCornerResizer(iplug::igraphics::EUIResizerMode::Size, true);
     graphics->EnableMouseOver(true);
+    
     if (!graphics->LoadFont("Roboto-Regular", "Arial",
                             iplug::igraphics::ETextStyle::Normal))
+    {
       graphics->LoadFont("Roboto-Regular", "Segoe UI",
                          iplug::igraphics::ETextStyle::Normal);
+    }
     graphics->AttachPanelBackground(iplug::igraphics::IColor(255, 20, 23, 26));
-    graphics->AttachControl(new RebowUIControl(bounds, [this]() {
+    auto noteLength = [this]() {
       int numerator = 4;
       int denominator = 4;
       GetTimeSig(numerator, denominator);
       return RebowEngine::NoteLengthSeconds(
         static_cast<int>(std::lround(GetParam(kNoteLength)->Value())),
         GetTempo(), numerator, denominator);
-    }, [this]() { return mVelocityScaleMode; },
-       [this](int mode) { mVelocityScaleMode = mode; },
-       [this]() { return mVelocityScaleRatio; },
-       [this](int ratio) { mVelocityScaleRatio = ratio; }),
-    kCtrlTagRebowUI);
+    };
+    // Attached before the UI control so the curve preview draws underneath it; the UI
+    // control's dropdown menus and behaviour page then stay on top of the graph.
+    graphics->AttachControl(new RebowGraphControl(RebowGraphControl::BoundsFor(bounds), noteLength,
+                                                  [this]() { return mVelocityScaleMode; },
+                                                  [this]() { return mVelocityScaleRatio; }),
+                            kCtrlTagRebowGraph);
+    // Attached before the UI control so the slider draws underneath it; the behaviour
+    // page then covers it, and the UI control keeps handling all input in its area.
+    auto* resolution = new RebowResolutionControl(RebowResolutionControl::BoundsFor(bounds), mColours);
+    graphics->AttachControl(resolution, kCtrlTagRebowResolution);
+    auto* ui = new RebowUIControl(bounds, noteLength,
+                                  [this]() { return mVelocityScaleMode; },
+                                  [this](int mode) { mVelocityScaleMode = mode; },
+                                  [this]() { return mVelocityScaleRatio; },
+                                  [this](int ratio) { mVelocityScaleRatio = ratio; });
+    resolution->SetHoverFunc([ui]() { return ui->IsResolutionSliderHovered(); });
+    graphics->AttachControl(ui, kCtrlTagRebowUI);
+    // Attached last so the title draws above the other controls.
+    graphics->AttachControl(new RebowTitleControl(bounds), kCtrlTagRebowTitle);
   };
 #endif
 }
@@ -147,39 +167,44 @@ void RebowPlugin::OnHostSelectedViewConfiguration(int width, int height)
 #endif
 
 #if IPLUG_DSP
+int RebowPlugin::ReadInt(int parameter) const
+{
+  return static_cast<int>(std::lround(GetParam(parameter)->Value()));
+}
+
 RebowEngine::Parameters RebowPlugin::ReadParameters() const
 {
   RebowEngine::Parameters parameters;
-  parameters.expressionCC = ReadInt(*this, kExpressionCC);
-  parameters.expressionMin = ReadInt(*this, kExpressionMin);
-  parameters.expressionMax = ReadInt(*this, kExpressionMax);
-  parameters.dynamicsCC = ReadInt(*this, kDynamicsCC);
-  parameters.dynamicsMin = ReadInt(*this, kDynamicsMin);
-  parameters.dynamicsMax = ReadInt(*this, kDynamicsMax);
-  parameters.expressionAttackMs = ReadInt(*this, kExpressionAttackMs);
-  parameters.expressionDecayMs = ReadInt(*this, kExpressionDecayMs);
-  parameters.noteLength = ReadInt(*this, kNoteLength);
-  parameters.dynamicsAttackMs = ReadInt(*this, kDynamicsAttackMs);
-  parameters.dynamicsDecayMs = ReadInt(*this, kDynamicsDecayMs);
-  parameters.expressionRetrigger = ReadInt(*this, kExpressionRetrigger);
-  parameters.expressionBlendTimeMs = ReadInt(*this, kExpressionBlendTimeMs);
-  parameters.expressionBlendShape = ReadInt(*this, kExpressionBlendShape);
-  parameters.dynamicsRetrigger = ReadInt(*this, kDynamicsRetrigger);
-  parameters.dynamicsBlendTimeMs = ReadInt(*this, kDynamicsBlendTimeMs);
-  parameters.dynamicsBlendShape = ReadInt(*this, kDynamicsBlendShape);
-  parameters.expressionAttackShape = ReadInt(*this, kExpressionAttackShape);
-  parameters.expressionDecayShape = ReadInt(*this, kExpressionDecayShape);
-  parameters.dynamicsAttackShape = ReadInt(*this, kDynamicsAttackShape);
-  parameters.dynamicsDecayShape = ReadInt(*this, kDynamicsDecayShape);
-  parameters.expressionVelocityToAttackShape = ReadInt(*this, kExpressionVelocityToAttackShape);
-  parameters.dynamicsVelocityToAttackShape = ReadInt(*this, kDynamicsVelocityToAttackShape);
-  parameters.expressionVelocityToAttackTime = ReadInt(*this, kExpressionVelocityToAttackTime);
-  parameters.dynamicsVelocityToAttackTime = ReadInt(*this, kDynamicsVelocityToAttackTime);
-  parameters.resolutionHz = ReadInt(*this, kResolutionHz);
-  parameters.expressionMute = ReadInt(*this, kExpressionMute) != 0;
-  parameters.expressionSolo = ReadInt(*this, kExpressionSolo) != 0;
-  parameters.dynamicsMute = ReadInt(*this, kDynamicsMute) != 0;
-  parameters.dynamicsSolo = ReadInt(*this, kDynamicsSolo) != 0;
+  parameters.expressionCC = ReadInt(kExpressionCC);
+  parameters.expressionMin = ReadInt(kExpressionMin);
+  parameters.expressionMax = ReadInt(kExpressionMax);
+  parameters.dynamicsCC = ReadInt(kDynamicsCC);
+  parameters.dynamicsMin = ReadInt(kDynamicsMin);
+  parameters.dynamicsMax = ReadInt(kDynamicsMax);
+  parameters.expressionAttackMs = ReadInt(kExpressionAttackMs);
+  parameters.expressionDecayMs = ReadInt(kExpressionDecayMs);
+  parameters.noteLength = ReadInt(kNoteLength);
+  parameters.dynamicsAttackMs = ReadInt(kDynamicsAttackMs);
+  parameters.dynamicsDecayMs = ReadInt(kDynamicsDecayMs);
+  parameters.expressionRetrigger = ReadInt(kExpressionRetrigger);
+  parameters.expressionBlendTimeMs = ReadInt(kExpressionBlendTimeMs);
+  parameters.expressionBlendShape = ReadInt(kExpressionBlendShape);
+  parameters.dynamicsRetrigger = ReadInt(kDynamicsRetrigger);
+  parameters.dynamicsBlendTimeMs = ReadInt(kDynamicsBlendTimeMs);
+  parameters.dynamicsBlendShape = ReadInt(kDynamicsBlendShape);
+  parameters.expressionAttackShape = ReadInt(kExpressionAttackShape);
+  parameters.expressionDecayShape = ReadInt(kExpressionDecayShape);
+  parameters.dynamicsAttackShape = ReadInt(kDynamicsAttackShape);
+  parameters.dynamicsDecayShape = ReadInt(kDynamicsDecayShape);
+  parameters.expressionVelocityToAttackShape = ReadInt(kExpressionVelocityToAttackShape);
+  parameters.dynamicsVelocityToAttackShape = ReadInt(kDynamicsVelocityToAttackShape);
+  parameters.expressionVelocityToAttackTime = ReadInt(kExpressionVelocityToAttackTime);
+  parameters.dynamicsVelocityToAttackTime = ReadInt(kDynamicsVelocityToAttackTime);
+  parameters.resolutionHz = ReadInt(kResolutionHz);
+  parameters.expressionMute = ReadInt(kExpressionMute) != 0;
+  parameters.expressionSolo = ReadInt(kExpressionSolo) != 0;
+  parameters.dynamicsMute = ReadInt(kDynamicsMute) != 0;
+  parameters.dynamicsSolo = ReadInt(kDynamicsSolo) != 0;
   parameters.velocityScaleMode = mVelocityScaleMode;
   parameters.velocityScaleRatio = mVelocityScaleRatio;
   return parameters;
@@ -246,7 +271,8 @@ void RebowPlugin::ProcessBlock(iplug::sample** inputs, iplug::sample** outputs, 
 
 void RebowPlugin::OnIdle()
 {
-  mDisplaySender.TransmitData(*this);
+  // Both the main UI control and the graph control consume the display data.
+  mDisplaySender.TransmitDataToControlsWithTags(*this, {kCtrlTagRebowUI, kCtrlTagRebowGraph});
 }
 
 void RebowPlugin::OnReset()

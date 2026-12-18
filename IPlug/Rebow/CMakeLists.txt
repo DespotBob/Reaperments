@@ -14,6 +14,19 @@ if(BUILD_TESTING)
   )
   target_compile_features(RebowEngineTests PRIVATE cxx_std_17)
   add_test(NAME RebowEngineTests COMMAND RebowEngineTests)
+
+  add_executable(RebowResolutionControlTests
+    tests/RebowResolutionControlTests.cpp
+  )
+  target_compile_features(RebowResolutionControlTests PRIVATE cxx_std_17)
+  target_compile_definitions(RebowResolutionControlTests PRIVATE
+    REBOW_CONTROL_TEST=1
+    IPLUG_EDITOR=1
+  )
+  target_include_directories(RebowResolutionControlTests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+  )
+  add_test(NAME RebowResolutionControlTests COMMAND RebowResolutionControlTests)
 endif()
 
 option(REBOW_BUILD_PLUGIN "Build the iPlug2 VST3 plugin" ON)
@@ -37,6 +50,9 @@ if(REBOW_BUILD_PLUGIN)
       RebowEngine.h
       RebowOutputParameters.h
       RebowColors.h
+      IRebowColours.h
+      RebowGraphControl.h
+      RebowResolutionControl.h
       RebowUIControl.h
       config.h
     FORMATS VST3

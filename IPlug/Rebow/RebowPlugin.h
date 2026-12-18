@@ -5,6 +5,7 @@
 
 #include "IPlug_include_in_plug_hdr.h"
 #include "ISender.h"
+#include "RebowColors.h"
 #include "RebowEngine.h"
 
 enum ERebowParams
@@ -63,7 +64,10 @@ struct RebowDisplayData
 
 enum ERebowControlTags
 {
-  kCtrlTagRebowUI = 0
+  kCtrlTagRebowUI = 0,
+  kCtrlTagRebowTitle,
+  kCtrlTagRebowGraph,
+  kCtrlTagRebowResolution
 };
 
 class RebowPlugin final : public iplug::Plugin
@@ -91,6 +95,7 @@ public:
   void OnReset() override;
 
 private:
+  int ReadInt(int parameter) const;
   RebowEngine::Parameters ReadParameters() const;
 
   int mVelocityScaleMode = 0;
@@ -102,5 +107,10 @@ private:
   std::vector<RebowEngine::MidiEvent> mOutputEvents;
   iplug::ISender<1, 16, RebowDisplayData> mDisplaySender;
   int mSamplesSinceDisplayUpdate = 0;
+#endif
+
+#if IPLUG_EDITOR
+private:
+  RebowColours mColours;
 #endif
 };

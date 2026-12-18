@@ -13,6 +13,30 @@
 #include "RebowPlugin.h"
 
 #if IPLUG_EDITOR
+/** Builds the output-curve spec for one of the two outputs. Shared by the graph preview
+ *  control and the shape boxes; `raw` maps a parameter id to its current raw value. */
+inline RebowOutputParameters RebowGraphOutput(const std::function<int(int)>& raw, bool expression,
+                                              int velocityScaleMode, int velocityScaleRatio)
+{
+  RebowOutputParameters output{
+    raw(expression ? kExpressionCC : kDynamicsCC),
+    raw(expression ? kExpressionMin : kDynamicsMin),
+    raw(expression ? kExpressionMax : kDynamicsMax),
+    raw(expression ? kExpressionAttackMs : kDynamicsAttackMs),
+    raw(expression ? kExpressionDecayMs : kDynamicsDecayMs),
+    raw(expression ? kExpressionAttackShape : kDynamicsAttackShape),
+    raw(expression ? kExpressionDecayShape : kDynamicsDecayShape),
+    raw(expression ? kExpressionVelocityToAttackShape : kDynamicsVelocityToAttackShape),
+    raw(expression ? kExpressionVelocityToAttackTime : kDynamicsVelocityToAttackTime),
+    raw(expression ? kExpressionRetrigger : kDynamicsRetrigger),
+    raw(expression ? kExpressionBlendTimeMs : kDynamicsBlendTimeMs),
+    raw(expression ? kExpressionBlendShape : kDynamicsBlendShape)
+  };
+  output.velocityScaleMode = velocityScaleMode;
+  output.velocityScaleRatio = velocityScaleRatio;
+  return output;
+}
+
 class RebowUIControl final : public iplug::igraphics::IControl
 {
 public:
@@ -44,17 +68,18 @@ public:
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     UpdateScale();
-    graphics.FillRect(Colours::Background, mRECT);
 
-    Text(graphics, "RE-BOW SHAPE", 12, 10, 16, Colours::Text, iplug::igraphics::EAlign::Near, true);
-    BehaviourButton(graphics);
     if (mBehaviourPage)
     {
+      // Paint over the graph control that sits underneath this control.
+      graphics.FillRect(Colours::Background, mRECT);
+      BehaviourButton(graphics);
       DrawBehaviourPage(graphics);
       DrawTooltip(graphics);
       DrawDropdownMenu(graphics);
       return;
     }
+    BehaviourButton(graphics);
     Header(graphics, 1, 156, 56, "CC");
     Header(graphics, 2, 218, 56, "Min");
     Header(graphics, 3, 280, 56, "Max");
@@ -104,8 +129,6 @@ public:
     Text(graphics, "Shape", 829, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
     Text(graphics, "Take-Over", 690, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
 
-    Graph(graphics);
-    HorizontalSlider(graphics, kResolutionHz, 130, 376, 200, 22, 1, 20, "RESOLUTION", "Hz");
     DrawTooltip(graphics);
     MenuBox(graphics, kNoteLength, 720, 376, 120, 22, "NOTE LENGTH", true);
     DrawDropdownMenu(graphics);
@@ -345,9 +368,15 @@ public:
     SetDirty(false);
   }
 
-private:
+public:
   static constexpr float kDesignWidth = 860.0f;
   static constexpr float kDesignHeight = 410.0f;
+
+  /** True when the mouse is over the resolution slider or dragging it. RebowResolutionControl
+   *  draws itself underneath this control and uses this for its hover highlight. */
+  bool IsResolutionSliderHovered() const { return HoverOrDrag(kResolutionHz); }
+
+private:
 
   enum class DragMode { Value, Shape, Vertical, Horizontal };
   enum class TooltipMode { Description, ParameterName, Disabled };
@@ -787,7 +816,9 @@ private:
         const int velocityShape = Raw(expressionAttack
           ? kExpressionVelocityToAttackShape
           : kDynamicsVelocityToAttackShape);
-        RebowOutputParameters spec = GraphOutput(expressionAttack);
+        RebowOutputParameters spec = RebowGraphOutput(
+          [this](int parameter) { return Raw(parameter); }, expressionAttack,
+          mGetVelocityScaleMode(), mGetVelocityScaleRatio());
         spec.attackShape = baseShape;
         spec.velocityToAttackShape = velocityShape;
         appliedShape = static_cast<int>(std::lround(spec.EffectiveAttackShape(velocity)));
@@ -855,166 +886,6 @@ private:
     if (neutral > 0)
       Line(graphics, Colours::Text.WithOpacity(0.5f), x - 1, neutralY, x + 7, neutralY);
     graphics.DrawRect(HoverOrDrag(parameter) ? Colours::Text : color.WithOpacity(0.6f), rect);
-  }
-
-  void HorizontalSlider(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y,
-                        float width, float height, int minimum, int maximum, const char* label,
-                        const char* unit)
-  {
-    const auto rect = S(x, y, width, height);
-    const int value = Raw(parameter);
-    const float fraction = static_cast<float>(value - minimum) / (maximum - minimum);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Far), label,
-                      S(x - 130, y, 122, height));
-    graphics.FillRect(Colours::Panel, rect);
-    graphics.FillRect(Colours::Text.WithOpacity(0.25f), S(x, y, width * fraction, height));
-    graphics.FillRect(Colours::Text, S(x + std::max(0.0f, width * fraction - 2), y, 2, height));
-    graphics.DrawRect(HoverOrDrag(parameter) ? Colours::Text : Colours::Border, rect);
-    char display[32];
-    std::snprintf(display, sizeof(display), "%d %s", value, unit);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"), display, rect);
-  }
-
-  void Graph(iplug::igraphics::IGraphics& graphics)
-  {
-    constexpr float x = 40;
-    constexpr float y = 150;
-    constexpr float width = 800;
-    constexpr float height = 200;
-    const auto bounds = S(x, y, width, height);
-    graphics.FillRect(Colours::Panel, bounds);
-
-    Line(graphics, Colours::Grid, x, y, x + width, y);
-    Line(graphics, Colours::Grid, x, y + height * 0.5f, x + width, y + height * 0.5f);
-    Line(graphics, Colours::Grid, x, y + height, x + width, y + height);
-    DrawRange(graphics, kExpressionMin, kExpressionMax, Colours::Expression.WithOpacity(0.25f));
-    DrawRange(graphics, kDynamicsMin, kDynamicsMax, Colours::Dynamics.WithOpacity(0.25f));
-
-    const double length = mNoteLength();
-    const int channel = mDisplayData.lastNoteChannel;
-    const bool hasNote = channel >= 0 && channel < 16;
-    const std::size_t channelIndex = hasNote ? static_cast<std::size_t>(channel) : 0;
-    const double expressionVelocity = hasNote ? mDisplayData.expressionVelocity[channelIndex] : 0.0;
-    const double dynamicsVelocity = hasNote ? mDisplayData.dynamicsVelocity[channelIndex] : 0.0;
-    const bool expressionBlend = hasNote && mDisplayData.expressionBlend[channelIndex];
-    const bool dynamicsBlend = hasNote && mDisplayData.dynamicsBlend[channelIndex];
-    const double expressionBlendValue = hasNote ? mDisplayData.expressionBlendValue[channelIndex] : 0.0;
-    const double dynamicsBlendValue = hasNote ? mDisplayData.dynamicsBlendValue[channelIndex] : 0.0;
-    const RebowOutputParameters expression = GraphOutput(true);
-    const RebowOutputParameters dynamics = GraphOutput(false);
-    const double expressionAttack = expression.EffectiveAttack(expressionVelocity, length) / 1000.0;
-    const double dynamicsAttack = dynamics.EffectiveAttack(dynamicsVelocity, length) / 1000.0;
-    if (expressionAttack <= length)
-      Line(graphics, Colours::Expression.WithOpacity(0.5f), x + width * static_cast<float>(expressionAttack / length),
-           y, x + width * static_cast<float>(expressionAttack / length), y + height);
-    if (dynamicsAttack <= length)
-      Line(graphics, Colours::Dynamics.WithOpacity(0.5f), x + width * static_cast<float>(dynamicsAttack / length),
-           y, x + width * static_cast<float>(dynamicsAttack / length), y + height);
-
-    for (int segment = 0; segment < 256; ++segment)
-    {
-      const double t0 = length * segment / 256.0;
-      const double t1 = length * (segment + 1) / 256.0;
-      DrawEnvelopeSegment(graphics, Colours::Expression, expression, expressionVelocity,
-                          expressionBlend, expressionBlendValue, length, t0, t1);
-      DrawEnvelopeSegment(graphics, Colours::Dynamics, dynamics, dynamicsVelocity,
-                          dynamicsBlend, dynamicsBlendValue, length, t0, t1);
-    }
-
-    for (int channel = 0; channel < 16; ++channel)
-    {
-      if (mDisplayData.expressionActive[static_cast<std::size_t>(channel)])
-      {
-        const float dotX = x + width * std::clamp(
-          mDisplayData.expressionAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
-        const float expressionY = y + height * (1.0f -
-          std::clamp(mDisplayData.expression[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(Colours::Text, mOffsetX + dotX * mScaleX, mOffsetY + expressionY * mScaleY,
-                            std::max(2.0f, 3.0f * mFontScale));
-      }
-      if (mDisplayData.dynamicsActive[static_cast<std::size_t>(channel)])
-      {
-        const float dotX = x + width * std::clamp(
-          mDisplayData.dynamicsAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
-        const float dynamicsY = y + height * (1.0f -
-          std::clamp(mDisplayData.dynamics[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(Colours::Text, mOffsetX + dotX * mScaleX, mOffsetY + dynamicsY * mScaleY,
-                            std::max(2.0f, 3.0f * mFontScale));
-      }
-    }
-
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Far), "127",
-                      S(5, y - 5, 28, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Far), "64",
-                      S(14, y + height * 0.5f - 5, 19, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Far), "0",
-                      S(22, y + height - 10, 11, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Near), "0.00 s",
-                      S(x, y + height + 7, 100, 12));
-    char endLabel[32];
-    std::snprintf(endLabel, sizeof(endLabel), "%.2f s", length);
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Far), endLabel,
-                      S(x + width - 100, y + height + 7, 100, 12));
-  }
-
-  void DrawRange(iplug::igraphics::IGraphics& graphics, int minimumParam, int maximumParam,
-                 const iplug::igraphics::IColor& color)
-  {
-    const int minimum = std::min(Raw(minimumParam), Raw(maximumParam));
-    const int maximum = std::max(Raw(minimumParam), Raw(maximumParam));
-    for (int value : {minimum, maximum})
-      Line(graphics, color, 40, 150 + 200 * (1 - value / 127.0f), 840,
-           150 + 200 * (1 - value / 127.0f));
-  }
-
-  RebowOutputParameters GraphOutput(bool expression) const
-  {
-    RebowOutputParameters output{
-      Raw(expression ? kExpressionCC : kDynamicsCC),
-      Raw(expression ? kExpressionMin : kDynamicsMin),
-      Raw(expression ? kExpressionMax : kDynamicsMax),
-      Raw(expression ? kExpressionAttackMs : kDynamicsAttackMs),
-      Raw(expression ? kExpressionDecayMs : kDynamicsDecayMs),
-      Raw(expression ? kExpressionAttackShape : kDynamicsAttackShape),
-      Raw(expression ? kExpressionDecayShape : kDynamicsDecayShape),
-      Raw(expression ? kExpressionVelocityToAttackShape : kDynamicsVelocityToAttackShape),
-      Raw(expression ? kExpressionVelocityToAttackTime : kDynamicsVelocityToAttackTime),
-      Raw(expression ? kExpressionRetrigger : kDynamicsRetrigger),
-      Raw(expression ? kExpressionBlendTimeMs : kDynamicsBlendTimeMs),
-      Raw(expression ? kExpressionBlendShape : kDynamicsBlendShape)
-    };
-    output.velocityScaleMode = mGetVelocityScaleMode();
-    output.velocityScaleRatio = mGetVelocityScaleRatio();
-    return output;
-  }
-
-  void DrawEnvelopeSegment(iplug::igraphics::IGraphics& graphics,
-                           const iplug::igraphics::IColor& color, const RebowOutputParameters& output,
-                           double velocity, bool blend, double blendValue,
-                           double length, double t0, double t1)
-  {
-    const auto draw = [&](double from, double to) {
-      const double value0 = output.EvaluateBlended(from, velocity, length, blend, blendValue);
-      const double value1 = output.EvaluateBlended(to, velocity, length, blend, blendValue);
-      Line(graphics, color, 40 + 800 * static_cast<float>(from / length),
-           150 + 200 * (1 - static_cast<float>(value0 / 127.0)),
-           40 + 800 * static_cast<float>(to / length),
-           150 + 200 * (1 - static_cast<float>(value1 / 127.0)));
-    };
-    const double peak = output.EffectiveAttack(velocity, length) / 1000.0;
-    if (t0 < peak && peak < t1)
-    {
-      draw(t0, peak);
-      draw(peak, t1);
-    }
-    else
-      draw(t0, t1);
   }
 
   bool HoverOrDrag(int parameter) const
@@ -1193,5 +1064,36 @@ private:
   std::function<int()> mGetVelocityScaleRatio;
   std::function<void(int)> mSetVelocityScaleRatio;
   RebowDisplayData mDisplayData;
+};
+
+/** The window title, drawn as its own control on top of RebowUIControl so it is not
+ *  part of the parameter UI. It occupies the same bounds as the editor and ignores the
+ *  mouse, leaving all input to the control underneath. */
+class RebowTitleControl final : public iplug::igraphics::IControl
+{
+public:
+  explicit RebowTitleControl(const iplug::igraphics::IRECT& bounds)
+  : IControl(bounds)
+  {
+    SetIgnoreMouse(true);
+  }
+
+  void Draw(iplug::igraphics::IGraphics& graphics) override
+  {
+    const float scaleX = std::max(0.01f, mRECT.W() / RebowUIControl::kDesignWidth);
+    const float scaleY = std::max(0.01f, mRECT.H() / RebowUIControl::kDesignHeight);
+    const float fontScale = std::min(scaleX, scaleY);
+
+    constexpr float kFontSize = 16.0f;
+    const float lineHeight = (kFontSize + 4.0f) * fontScale;
+    const float top = mRECT.T + 10.0f * scaleY - lineHeight * 0.5f;
+
+    graphics.DrawText(iplug::igraphics::IText(kFontSize * fontScale, Colours::Text, "Roboto-Regular",
+                                              iplug::igraphics::EAlign::Near,
+                                              iplug::igraphics::EVAlign::Middle)
+                        .WithFont("Roboto-Regular"),
+                      "RE-BOW SHAPE",
+                      {mRECT.L + 12.0f * scaleX, top, mRECT.R, top + lineHeight});
+  }
 };
 #endif
