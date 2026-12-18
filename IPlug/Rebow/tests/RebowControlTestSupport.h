@@ -561,6 +561,31 @@ class RebowUIControl
 public:
   static constexpr float kDesignWidth = 860.0f;
   static constexpr float kDesignHeight = 410.0f;
+
+  static iplug::igraphics::IRECT DropdownBoundsFor(
+    const iplug::igraphics::IRECT& editorBounds,
+    int parameter,
+    int itemCount)
+  {
+    const float scaleX = std::max(0.01f, editorBounds.W() / kDesignWidth);
+    const float scaleY = std::max(0.01f, editorBounds.H() / kDesignHeight);
+    const float x = parameter == kNoteLength ? 720.0f : 646.0f;
+    const float y = parameter == kNoteLength ? 376.0f
+      : parameter == kExpressionRetrigger ? 56.0f
+      : 86.0f;
+    const float left = editorBounds.L + x * scaleX;
+    const float width = 120.0f * scaleX;
+    const float rowHeight = 24.0f * scaleY;
+
+    if (parameter == kNoteLength)
+    {
+      const float top = editorBounds.T + y * scaleY - rowHeight * itemCount;
+      return {left, top, left + width, top + rowHeight * itemCount};
+    }
+
+    const float top = editorBounds.T + (y + 22.0f) * scaleY;
+    return {left, top, left + width, top + rowHeight * itemCount};
+  }
 };
 
 #include "RebowResolutionControl.h"

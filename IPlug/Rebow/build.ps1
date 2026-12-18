@@ -87,11 +87,13 @@ try {
     Write-Host "Removing prior Rebow VST3 builds when possible..." -ForegroundColor Cyan
     Get-ChildItem -LiteralPath $outputDir -Directory -Filter "Rebow-*.vst3" -ErrorAction SilentlyContinue |
       ForEach-Object {
+        $bundle = $_
         try {
-          Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+          Remove-Item -LiteralPath $bundle.FullName -Recurse -Force -ErrorAction Stop
+          Write-Host "Deleted previous build: $($bundle.Name)" -ForegroundColor Yellow
         }
         catch {
-          # A previous bundle may be locked by the DAW; the new build uses a unique name.
+          Write-Host "Could not delete previous build: $($bundle.Name) (may be locked by the DAW)" -ForegroundColor DarkYellow
         }
       }
   }

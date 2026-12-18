@@ -87,18 +87,23 @@ public:
     if (param == nullptr)
       return;
 
-    const int count = param->NDisplayTexts();
-    const float rowHeight = 24.0f * mScaleY;
-    const float menuHeight = rowHeight * count;
-    const float menuY = parameter == kNoteLength
-      ? anchor.T - menuHeight
-      : anchor.B;
-
     mDropdownParam = parameter;
-    mDropdownX = anchor.L;
-    mDropdownY = std::max(mRECT.T, menuY);
-    mDropdownWidth = anchor.W();
-    mDropdownRowHeight = rowHeight;
+    RepositionDropdown(anchor);
+  }
+
+  void OnResize() override
+  {
+    UpdateScale();
+    if (mDropdownParam != iplug::kNoParameter)
+    {
+      const auto menuBounds = DropdownBoundsFor(mRECT, mDropdownParam,
+                                                 GetParam(mDropdownParam)->NDisplayTexts());
+      mDropdownX = menuBounds.L;
+      mDropdownY = menuBounds.T;
+      mDropdownWidth = menuBounds.W();
+      mDropdownRowHeight = 24.0f * mScaleY;
+      SetDirty(false);
+    }
     SetDirty(false);
   }
 
@@ -364,11 +369,55 @@ public:
 
   bool IsDropdownOpen() const { return mDropdownParam != iplug::kNoParameter; }
 
-private:
+  static iplug::igraphics::IRECT DropdownBoundsFor(
+    const iplug::igraphics::IRECT& editorBounds,
+    int parameter,
+    int itemCount)
+  {
+    const float scaleX = std::max(0.01f, editorBounds.W() / kDesignWidth);
+    const float scaleY = std::max(0.01f, editorBounds.H() / kDesignHeight);
+    const float x = parameter == kNoteLength ? 720.0f : 646.0f;
+    const float y = parameter == kNoteLength ? 376.0f
+      : parameter == kExpressionRetrigger ? 56.0f
+      : 86.0f;
+    const float left = editorBounds.L + x * scaleX;
+    const float width = 120.0f * scaleX;
+    const float rowHeight = 24.0f * scaleY;
+
+    if (parameter == kNoteLength)
+    {
+      const float top = editorBounds.T + y * scaleY - rowHeight * itemCount;
+      return {left, top, left + width, top + rowHeight * itemCount};
+    }
+
+    const float top = editorBounds.T + (y + 22.0f) * scaleY;
+    return {left, top, left + width, top + rowHeight * itemCount};
+  }
 
   enum class DragMode { Value, Shape, Vertical, Horizontal };
   enum class TooltipMode { Description, ParameterName, Disabled };
   struct HeaderEntry { int column; float x; float width; };
+
+  void RepositionDropdown(const iplug::igraphics::IRECT& anchor)
+  {
+    const auto* param = GetParam(mDropdownParam);
+    if (param == nullptr)
+      return;
+
+    const int count = param->NDisplayTexts();
+    const float rowHeight = 24.0f * mScaleY;
+    const float menuHeight = rowHeight * count;
+    const float menuY = mDropdownParam == kNoteLength
+      ? anchor.T - menuHeight
+      : anchor.B;
+
+    mDropdownX = anchor.L;
+    mDropdownY = std::max(mRECT.T, menuY);
+    mDropdownWidth = anchor.W();
+    mDropdownRowHeight = rowHeight;
+    SetDirty(false);
+  }
+
   static constexpr std::array<HeaderEntry, 5> kHeaderParameters{{
     {1, 156, 56}, {2, 218, 56}, {3, 280, 56}, {4, 338, 106}, {5, 450, 84}
   }};

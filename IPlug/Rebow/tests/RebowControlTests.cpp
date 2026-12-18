@@ -260,6 +260,92 @@ void TestExpressionContainerVisibilityAndResize()
   Check(control.IsVisible(), "expression RestoreState restores visible default");
 }
 
+void TestDropdownResizeGeometry()
+{
+  const struct ResizeCase
+  {
+    const char* name;
+    IRECT bounds;
+  } cases[] = {
+    {"width shrink", {0, 0, 640, 410}},
+    {"height shrink", {0, 0, 860, 300}},
+    {"width and height shrink", {0, 0, 640, 300}},
+    {"width grow", {0, 0, 1290, 410}},
+    {"height grow", {0, 0, 860, 615}},
+    {"width and height grow", {0, 0, 1290, 615}},
+    {"shrunk offset", {100, 50, 740, 350}},
+    {"grown offset", {100, 50, 1390, 665}}
+  };
+
+  for (const auto& resize : cases)
+  {
+    const float scaleX = resize.bounds.W() / 860.0f;
+    const float scaleY = resize.bounds.H() / 410.0f;
+
+    const IRECT expression =
+      RebowUIControl::DropdownBoundsFor(resize.bounds, kExpressionRetrigger, 4);
+    const float expressionLeft = resize.bounds.L + 646.0f * scaleX;
+    const float expressionTop = resize.bounds.T + 78.0f * scaleY;
+    const float expressionWidth = 120.0f * scaleX;
+    const float rowHeight = 24.0f * scaleY;
+
+    Check(std::abs(expression.L - expressionLeft) < 1e-3,
+          std::string(resize.name).append(" expression left edge").c_str());
+    Check(std::abs(expression.T - expressionTop) < 1e-3,
+          std::string(resize.name).append(" expression top edge").c_str());
+    Check(std::abs(expression.W() - expressionWidth) < 1e-3,
+          std::string(resize.name).append(" expression width").c_str());
+    Check(std::abs(expression.H() - rowHeight * 4.0f) < 1e-3,
+          std::string(resize.name).append(" expression height").c_str());
+
+    const IRECT dynamics =
+      RebowUIControl::DropdownBoundsFor(resize.bounds, kDynamicsRetrigger, 4);
+    const float dynamicsTop = resize.bounds.T + 108.0f * scaleY;
+    Check(std::abs(dynamics.L - expressionLeft) < 1e-3,
+          std::string(resize.name).append(" dynamics left edge").c_str());
+    Check(std::abs(dynamics.T - dynamicsTop) < 1e-3,
+          std::string(resize.name).append(" dynamics top edge").c_str());
+    Check(std::abs(dynamics.H() - rowHeight * 4.0f) < 1e-3,
+          std::string(resize.name).append(" dynamics height").c_str());
+
+    const IRECT noteLength =
+      RebowUIControl::DropdownBoundsFor(resize.bounds, kNoteLength, 14);
+    const float noteLeft = resize.bounds.L + 720.0f * scaleX;
+    const float noteTop = resize.bounds.T + 376.0f * scaleY - rowHeight * 14.0f;
+    Check(std::abs(noteLength.L - noteLeft) < 1e-3,
+          std::string(resize.name).append(" note-length left edge").c_str());
+    Check(std::abs(noteLength.T - noteTop) < 1e-3,
+          std::string(resize.name).append(" note-length top edge").c_str());
+    Check(std::abs(noteLength.W() - expressionWidth) < 1e-3,
+          std::string(resize.name).append(" note-length width").c_str());
+    Check(std::abs(noteLength.H() - rowHeight * 14.0f) < 1e-3,
+          std::string(resize.name).append(" note-length height").c_str());
+
+    Check(expression.B > expression.T && expression.R > expression.L,
+          std::string(resize.name).append(" valid expression bounds").c_str());
+    Check(dynamics.B > dynamics.T && dynamics.R > dynamics.L,
+          std::string(resize.name).append(" valid dynamics bounds").c_str());
+    Check(noteLength.B > noteLength.T && noteLength.R > noteLength.L,
+          std::string(resize.name).append(" valid note-length bounds").c_str());
+  }
+
+  const IRECT widthOnlyShrink =
+    RebowUIControl::DropdownBoundsFor({0, 0, 640, 410}, kExpressionRetrigger, 4);
+  const IRECT widthOnlyGrow =
+    RebowUIControl::DropdownBoundsFor({0, 0, 1290, 410}, kExpressionRetrigger, 4);
+  Check(std::abs(widthOnlyShrink.T - 78.0f) < 1e-3 &&
+        std::abs(widthOnlyGrow.T - 78.0f) < 1e-3,
+        "width-only resize leaves expression vertical bounds unchanged");
+
+  const IRECT heightOnlyShrink =
+    RebowUIControl::DropdownBoundsFor({0, 0, 860, 300}, kExpressionRetrigger, 4);
+  const IRECT heightOnlyGrow =
+    RebowUIControl::DropdownBoundsFor({0, 0, 860, 615}, kExpressionRetrigger, 4);
+  Check(std::abs(heightOnlyShrink.L - 646.0f) < 1e-3 &&
+        std::abs(heightOnlyGrow.L - 646.0f) < 1e-3,
+        "height-only resize leaves expression horizontal bounds unchanged");
+}
+
 void TestGraphAndTitleBounds()
 {
   static RebowTestColours colours;
@@ -283,6 +369,7 @@ int main()
   TestShapeBoxControl();
   TestBehaviourControlVisibilityAndMouse();
   TestExpressionContainerVisibilityAndResize();
+  TestDropdownResizeGeometry();
   TestGraphAndTitleBounds();
   std::printf("All Rebow control tests passed.\n");
   return EXIT_SUCCESS;
