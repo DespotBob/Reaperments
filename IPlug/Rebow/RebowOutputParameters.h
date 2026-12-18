@@ -47,10 +47,24 @@ public:
   int retrigger = 0;
   int blendTimeMs = 300;
   int blendShape = 50;
+  int velocityScaleMode = 0;
+  int velocityScaleRatio = 100;
+
+  double AppliedVelocity(double velocity) const
+  {
+    const double clampedVelocity = std::clamp(velocity, 0.0, 1.0);
+    const double ratio = std::clamp(static_cast<double>(velocityScaleRatio), 0.0, 400.0) / 100.0;
+    double scaled = clampedVelocity;
+    if (velocityScaleMode == 1)
+      scaled = std::log1p(clampedVelocity * 9.0) / std::log(10.0);
+    else if (velocityScaleMode == 2)
+      scaled = std::pow(clampedVelocity, 2.0 - ratio);
+    return std::clamp(scaled * (velocityScaleMode == 2 ? 1.0 : ratio), 0.0, 1.0);
+  }
 
   double EffectiveAttack(double velocity, double lengthSeconds) const
   {
-    const double clampedVelocity = std::clamp(velocity, 0.0, 1.0);
+    const double clampedVelocity = AppliedVelocity(velocity);
     const double amount = std::clamp(static_cast<double>(velocityToAttackTime), 0.0, 100.0);
     const double attack = attackMs * (1.0 - amount / 100.0 * clampedVelocity);
     return std::clamp(attack, 1.0, std::max(1.0, lengthSeconds * 1000.0));
@@ -58,7 +72,7 @@ public:
 
   double EffectiveAttackShape(double velocity) const
   {
-    const double clampedVelocity = std::clamp(velocity, 0.0, 1.0);
+    const double clampedVelocity = AppliedVelocity(velocity);
     return std::clamp(static_cast<double>(attackShape) -
                       (velocityToAttackShape - 50) * clampedVelocity,
                       0.0, 100.0);

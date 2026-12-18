@@ -4,16 +4,24 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <string>
 
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
+#include "MidiCC.h"
+#include "RebowColors.h"
 #include "RebowPlugin.h"
 
 #if IPLUG_EDITOR
 class RebowUIControl final : public iplug::igraphics::IControl
 {
 public:
-  RebowUIControl(const iplug::igraphics::IRECT& bounds, std::function<double()> noteLength)
+  RebowUIControl(const iplug::igraphics::IRECT& bounds,
+                 std::function<double()> noteLength,
+                 std::function<int()> getVelocityScaleMode,
+                 std::function<void(int)> setVelocityScaleMode,
+                 std::function<int()> getVelocityScaleRatio,
+                 std::function<void(int)> setVelocityScaleRatio)
   : IControl(bounds, {
       kExpressionCC, kExpressionMin, kExpressionMax, kDynamicsCC, kDynamicsMin, kDynamicsMax,
       kExpressionAttackMs, kExpressionDecayMs, kNoteLength, kDynamicsAttackMs, kDynamicsDecayMs,
@@ -26,66 +34,79 @@ public:
       kDynamicsMute, kDynamicsSolo
     })
   , mNoteLength(std::move(noteLength))
+   , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
+   , mSetVelocityScaleMode(std::move(setVelocityScaleMode))
+   , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
+   , mSetVelocityScaleRatio(std::move(setVelocityScaleRatio))
   {
   }
 
   void Draw(iplug::igraphics::IGraphics& graphics) override
   {
     UpdateScale();
-    graphics.FillRect(kBackground, mRECT);
+    graphics.FillRect(Colours::Background, mRECT);
 
-    Text(graphics, "RE-BOW SHAPE", 12, 10, 16, kText, iplug::igraphics::EAlign::Near, true);
-    Header(graphics, 1, 104, 56, "CC");
-    Header(graphics, 2, 166, 56, "Min");
-    Header(graphics, 3, 228, 56, "Max");
-    Header(graphics, 4, 290, 110, "");
-    Header(graphics, 5, 406, 82, "-");
+    Text(graphics, "RE-BOW SHAPE", 12, 10, 16, Colours::Text, iplug::igraphics::EAlign::Near, true);
+    BehaviourButton(graphics);
+    if (mBehaviourPage)
+    {
+      DrawBehaviourPage(graphics);
+      DrawTooltip(graphics);
+      DrawDropdownMenu(graphics);
+      return;
+    }
+    Header(graphics, 1, 156, 56, "CC");
+    Header(graphics, 2, 218, 56, "Min");
+    Header(graphics, 3, 280, 56, "Max");
+    Header(graphics, 4, 338, 106, "");
+    Header(graphics, 5, 450, 84, "-");
 
-    Text(graphics, "EXPRESSION", 12, 62, 11, kExpression, iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kExpressionCC, 104, 56, kExpression);
-    ValueBox(graphics, kExpressionMin, 166, 56, kExpression);
-    ValueBox(graphics, kExpressionMax, 228, 56, kExpression);
-    VelocityBar(graphics, kExpressionVelocityToAttackTime, 290, 56, 22, 0, kExpression);
-    ValueBox(graphics, kExpressionAttackMs, 300, 56, kExpression);
-    VelocityBar(graphics, kExpressionVelocityToAttackShape, 360, 56, 22, 50, kExpression);
-    ShapeBox(graphics, kExpressionAttackShape, 372, 56, 22, 0);
-    ValueBox(graphics, kExpressionDecayMs, 406, 56, kExpression);
-    ShapeBox(graphics, kExpressionDecayShape, 468, 56, 22, 1);
-    ToggleButton(graphics, kExpressionMute, "M", kExpression);
-    ToggleButton(graphics, kExpressionSolo, "S", kExpression);
-
-    Text(graphics, "DYNAMICS", 12, 92, 11, kDynamics, iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kDynamicsCC, 104, 86, kDynamics);
-    ValueBox(graphics, kDynamicsMin, 166, 86, kDynamics);
-    ValueBox(graphics, kDynamicsMax, 228, 86, kDynamics);
-    VelocityBar(graphics, kDynamicsVelocityToAttackTime, 290, 86, 22, 0, kDynamics);
-    ValueBox(graphics, kDynamicsAttackMs, 300, 86, kDynamics);
-    VelocityBar(graphics, kDynamicsVelocityToAttackShape, 360, 86, 22, 50, kDynamics);
-    ShapeBox(graphics, kDynamicsAttackShape, 372, 86, 22, 0);
-    ValueBox(graphics, kDynamicsDecayMs, 406, 86, kDynamics);
-    ShapeBox(graphics, kDynamicsDecayShape, 468, 86, 22, 1);
-    ToggleButton(graphics, kDynamicsMute, "M", kDynamics);
-    ToggleButton(graphics, kDynamicsSolo, "S", kDynamics);
-
+    ToggleButton(graphics, kExpressionMute, "M", Colours::Expression);
+    ToggleButton(graphics, kExpressionSolo, "S", Colours::Expression);
+    Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, Colours::Expression,
+         iplug::igraphics::EAlign::Near, true);
+    ValueBox(graphics, kExpressionCC, 156, 56, Colours::Expression);
+    ValueBox(graphics, kExpressionMin, 218, 56, Colours::Expression);
+    ValueBox(graphics, kExpressionMax, 280, 56, Colours::Expression);
+    VelocityBar(graphics, kExpressionVelocityToAttackTime, 338, 56, 22, 0, Colours::Expression);
+    ValueBox(graphics, kExpressionAttackMs, 350, 56, Colours::Expression);
+    VelocityBar(graphics, kExpressionVelocityToAttackShape, 410, 56, 22, 50, Colours::Expression);
+    ShapeBox(graphics, kExpressionAttackShape, 422, 56, 22, 0);
+    ValueBox(graphics, kExpressionDecayMs, 450, 56, Colours::Expression);
+    ShapeBox(graphics, kExpressionDecayShape, 512, 56, 22, 1);
+    ToggleButton(graphics, kDynamicsMute, "M", Colours::Dynamics);
+    ToggleButton(graphics, kDynamicsSolo, "S", Colours::Dynamics);
+    Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, Colours::Dynamics,
+         iplug::igraphics::EAlign::Near, true);
+    ValueBox(graphics, kDynamicsCC, 156, 86, Colours::Dynamics);
+    ValueBox(graphics, kDynamicsMin, 218, 86, Colours::Dynamics);
+    ValueBox(graphics, kDynamicsMax, 280, 86, Colours::Dynamics);
+    VelocityBar(graphics, kDynamicsVelocityToAttackTime, 338, 86, 22, 0, Colours::Dynamics);
+    ValueBox(graphics, kDynamicsAttackMs, 350, 86, Colours::Dynamics);
+    VelocityBar(graphics, kDynamicsVelocityToAttackShape, 410, 86, 22, 50, Colours::Dynamics);
+    ShapeBox(graphics, kDynamicsAttackShape, 422, 86, 22, 0);
+    ValueBox(graphics, kDynamicsDecayMs, 450, 86, Colours::Dynamics);
+    ShapeBox(graphics, kDynamicsDecayShape, 512, 86, 22, 1);
     Text(graphics, "Drag a value left/right to change it. Double-click a value", 12, 114, 9,
-         kMuted, iplug::igraphics::EAlign::Near);
+         Colours::Muted, iplug::igraphics::EAlign::Near);
     Text(graphics, "to reset it, or a column header to reset the column.", 12, 126, 9,
-         kMuted, iplug::igraphics::EAlign::Near);
+         Colours::Muted, iplug::igraphics::EAlign::Near);
 
-    MenuBox(graphics, kExpressionRetrigger, 630, 56, 120, 22, "", false);
-    ValueBox(graphics, kExpressionBlendTimeMs, 756, 56, kText);
-    ShapeBox(graphics, kExpressionBlendShape, 818, 56, 22, 2);
+    MenuBox(graphics, kExpressionRetrigger, 646, 56, 120, 22, "", false);
+    ValueBox(graphics, kExpressionBlendTimeMs, 772, 56, Colours::Text);
+    ShapeBox(graphics, kExpressionBlendShape, 834, 56, 22, 2);
 
-    MenuBox(graphics, kDynamicsRetrigger, 630, 86, 120, 22, "", false);
-    ValueBox(graphics, kDynamicsBlendTimeMs, 756, 86, kText);
-    ShapeBox(graphics, kDynamicsBlendShape, 818, 86, 22, 2);
+    MenuBox(graphics, kDynamicsRetrigger, 646, 86, 120, 22, "", false);
+    ValueBox(graphics, kDynamicsBlendTimeMs, 772, 86, Colours::Text);
+    ShapeBox(graphics, kDynamicsBlendShape, 834, 86, 22, 2);
 
-    Text(graphics, "Blend", 784, 46, 11, kMuted, iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Shape", 829, 46, 11, kMuted, iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Take-Over", 690, 46, 11, kMuted, iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Blend", 784, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Shape", 829, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Take-Over", 690, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
 
     Graph(graphics);
     HorizontalSlider(graphics, kResolutionHz, 130, 376, 200, 22, 1, 20, "RESOLUTION", "Hz");
+    DrawTooltip(graphics);
     MenuBox(graphics, kNoteLength, 720, 376, 120, 22, "NOTE LENGTH", true);
     DrawDropdownMenu(graphics);
   }
@@ -98,6 +119,56 @@ public:
     UpdateScale();
     mLastX = x;
     mLastY = y;
+
+    if (Hit(S(760, 8, 88, 24), x, y))
+    {
+      mBehaviourPage = !mBehaviourPage;
+      mDropdownParam = iplug::kNoParameter;
+      SetDirty(false);
+      return;
+    }
+
+    if (mBehaviourPage)
+    {
+      if (Hit(S(250, 150, 180, 30), x, y))
+      {
+        mBehaviourDropdownOpen = !mBehaviourDropdownOpen;
+        SetDirty(false);
+        return;
+      }
+      if (mBehaviourDropdownOpen)
+      {
+        for (int item = 0; item < 3; ++item)
+        {
+          if (Hit(S(250, 180 + item * 30, 180, 30), x, y))
+          {
+            mSetVelocityScaleMode(item);
+            mBehaviourDropdownOpen = false;
+            SetDirty(false);
+            return;
+          }
+        }
+        mBehaviourDropdownOpen = false;
+      }
+      if (Hit(S(450, 150, 300, 30), x, y))
+      {
+        const int ratio = std::clamp(
+          static_cast<int>(std::lround((x - mOffsetX - 450 * mScaleX) * 400 /
+                                       (300 * mScaleX))),
+          0, 400);
+        mSetVelocityScaleRatio(ratio);
+        mBehaviourRatioDragging = true;
+        SetDirty(false);
+        return;
+      }
+    }
+
+    if (Hit(TooltipRect(), x, y))
+    {
+      mTooltipMode = (mTooltipMode + 1) % 3;
+      SetDirty(false);
+      return;
+    }
 
     if (mDropdownParam != iplug::kNoParameter)
     {
@@ -149,15 +220,15 @@ public:
         return;
       }
 
-      if (Hit(S(630, 56, 120, 22), x, y))
+      if (Hit(S(646, 56, 120, 22), x, y))
       {
-        OpenDropdown(kExpressionRetrigger, 630, 56, 120, 22);
+        OpenDropdown(kExpressionRetrigger, 646, 56, 120, 22);
         return;
       }
 
-      if (Hit(S(630, 86, 120, 22), x, y))
+      if (Hit(S(646, 86, 120, 22), x, y))
       {
-        OpenDropdown(kDynamicsRetrigger, 630, 86, 120, 22);
+        OpenDropdown(kDynamicsRetrigger, 646, 86, 120, 22);
         return;
       }
 
@@ -171,6 +242,16 @@ public:
 
   void OnMouseDrag(float x, float y, float, float, const iplug::igraphics::IMouseMod&) override
   {
+    if (mBehaviourRatioDragging)
+    {
+      const int ratio = std::clamp(
+        static_cast<int>(std::lround((x - mOffsetX - 450 * mScaleX) * 400 /
+                                     (300 * mScaleX))),
+        0, 400);
+      mSetVelocityScaleRatio(ratio);
+      SetDirty(false);
+      return;
+    }
     if (mDragParam == iplug::kNoParameter)
       return;
 
@@ -206,6 +287,7 @@ public:
 
   void OnMouseUp(float, float, const iplug::igraphics::IMouseMod&) override
   {
+    mBehaviourRatioDragging = false;
     EndDrag();
   }
 
@@ -243,6 +325,14 @@ public:
     }
   }
 
+  void OnMouseOut() override
+  {
+    mLastX = -1.0f;
+    mLastY = -1.0f;
+    IControl::OnMouseOut();
+    SetDirty(false);
+  }
+
   void OnMsgFromDelegate(int msgTag, int dataSize, const void* data) override
   {
     if (msgTag != iplug::ISender<1, 16, RebowDisplayData>::kUpdateMessage)
@@ -259,20 +349,11 @@ private:
   static constexpr float kDesignWidth = 860.0f;
   static constexpr float kDesignHeight = 410.0f;
 
-  inline static const iplug::igraphics::IColor kBackground{255, 20, 23, 26};
-  inline static const iplug::igraphics::IColor kPanel{255, 9, 10, 13};
-  inline static const iplug::igraphics::IColor kGrid{178, 64, 69, 77};
-  inline static const iplug::igraphics::IColor kBorder{255, 140, 145, 153};
-  inline static const iplug::igraphics::IColor kText{255, 240, 242, 247};
-  inline static const iplug::igraphics::IColor kMuted{255, 140, 145, 153};
-  inline static const iplug::igraphics::IColor kMutedDark{255, 184, 188, 199};
-  inline static const iplug::igraphics::IColor kExpression{255, 77, 209, 189};
-  inline static const iplug::igraphics::IColor kDynamics{255, 255, 161, 77};
-
   enum class DragMode { Value, Shape, Vertical, Horizontal };
+  enum class TooltipMode { Description, ParameterName, Disabled };
   struct HeaderEntry { int column; float x; float width; };
   static constexpr std::array<HeaderEntry, 5> kHeaderParameters{{
-    {1, 104, 56}, {2, 166, 56}, {3, 228, 56}, {4, 290, 110}, {5, 406, 82}
+    {1, 156, 56}, {2, 218, 56}, {3, 280, 56}, {4, 338, 106}, {5, 450, 84}
   }};
 
   void UpdateScale()
@@ -354,14 +435,14 @@ private:
                 const iplug::igraphics::IColor& color)
   {
     const auto rect = S(x, y, 56, 22);
-    graphics.FillRect(kPanel, rect);
+    graphics.FillRect(Colours::Panel, rect);
     graphics.DrawRect(HoverOrDrag(parameter) ? color : color.WithOpacity(0.45f), rect, nullptr, std::max(1.0f, mFontScale));
     char text[32];
     if (IsTime(parameter))
       std::snprintf(text, sizeof(text), "%d ms", std::min(Raw(parameter), MaximumTime(parameter)));
     else
       std::snprintf(text, sizeof(text), "%d", Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kText, "Roboto-Regular"), text, rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"), text, rect);
   }
 
   void ToggleButton(iplug::igraphics::IGraphics& graphics, int parameter, const char* label,
@@ -369,16 +450,76 @@ private:
   {
     const auto rect = ParameterRect(parameter);
     const bool enabled = Raw(parameter) != 0;
-    graphics.FillRect(enabled ? color : kPanel, rect);
-    graphics.DrawRect(HoverOrDrag(parameter) || enabled ? color : kBorder, rect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, enabled ? kPanel : kText,
+    graphics.FillRect(enabled ? color : Colours::Panel, rect);
+    graphics.DrawRect(HoverOrDrag(parameter) || enabled ? color : Colours::Border, rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, enabled ? Colours::Panel : Colours::Text,
                                                "Roboto-Regular"), label, rect);
+  }
+
+  void BehaviourButton(iplug::igraphics::IGraphics& graphics)
+  {
+    const auto rect = S(760, 8, 88, 24);
+    graphics.FillRect(mBehaviourPage ? Colours::Expression : Colours::Panel, rect);
+    graphics.DrawRect(Hit(rect, mLastX, mLastY) || mBehaviourPage ? Colours::Text : Colours::Border, rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale,
+                                               mBehaviourPage ? Colours::Panel : Colours::Text,
+                                               "Roboto-Regular"),
+                      "Behaviour", rect);
+  }
+
+  void DrawBehaviourPage(iplug::igraphics::IGraphics& graphics)
+  {
+    Text(graphics, "BEHAVIOUR", 12, 62, 14, Colours::Text, iplug::igraphics::EAlign::Near, true);
+    Text(graphics, "Velocity Scaling", 12, 166, 11, Colours::MutedDark,
+         iplug::igraphics::EAlign::Near, true);
+
+    const static std::array<const char*, 3> modeNames{"Factor", "Log", "Exp"};
+    const int mode = mGetVelocityScaleMode();
+    const int ratio = mGetVelocityScaleRatio();
+
+    const auto modeRect = S(250, 150, 180, 30);
+    graphics.FillRect(Colours::Panel, modeRect);
+    graphics.DrawRect(Hit(modeRect, mLastX, mLastY) ? Colours::Text : Colours::Border, modeRect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+                                               iplug::igraphics::EAlign::Near),
+                      modeNames[std::clamp(mode, 0, 2)], modeRect.GetPadded(-8));
+    Text(graphics, "Scaling", 250, 138, 10, Colours::Muted,
+         iplug::igraphics::EAlign::Near, true);
+
+    if (mBehaviourDropdownOpen)
+    {
+      for (int item = 0; item < 3; ++item)
+      {
+        const auto row = S(250, 180 + item * 30, 180, 30);
+        if (item == mode || Hit(row, mLastX, mLastY))
+          graphics.FillRect(Colours::Grid, row);
+        graphics.DrawRect(Colours::Border, row);
+        graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+                                                   iplug::igraphics::EAlign::Near),
+                          modeNames[item], row.GetPadded(-8));
+      }
+    }
+
+    const auto ratioRect = S(450, 150, 300, 30);
+    const float fraction = std::clamp(ratio / 400.0f, 0.0f, 1.0f);
+    graphics.FillRect(Colours::Panel, ratioRect);
+    graphics.FillRect(Colours::Expression.WithOpacity(0.35f),
+                      S(450, 150, 300 * fraction, 30));
+    graphics.FillRect(Colours::Expression,
+                      S(450 + 300 * fraction - 2, 150, 4, 30));
+    graphics.DrawRect(Hit(ratioRect, mLastX, mLastY) ? Colours::Text : Colours::Border, ratioRect);
+    char ratioText[32];
+    std::snprintf(ratioText, sizeof(ratioText), "Ratio %d%%", ratio);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"),
+                      ratioText, ratioRect);
+    Text(graphics, "Ratio", 450, 138, 10, Colours::Muted,
+         iplug::igraphics::EAlign::Near, true);
   }
 
   void Header(iplug::igraphics::IGraphics& graphics, int column, float x, float width, const char* label)
   {
     const auto rect = S(x, 38, width, 16);
-    const auto color = Hit(rect, mLastX, mLastY) ? kText : kMutedDark;
+    const auto color = Hit(rect, mLastX, mLastY) ? Colours::Text : Colours::MutedDark;
     if (*label == '\0' || label[0] == '-')
     {
       const float center = x + width * 0.5f;
@@ -396,28 +537,174 @@ private:
     }
   }
 
+  std::string HoverDescription() const
+  {
+    if (mBehaviourPage)
+    {
+      if (Hit(S(250, 150, 180, 30), mLastX, mLastY))
+        return "Choose Factor, Log, or Exp velocity scaling.";
+      if (Hit(S(450, 150, 300, 30), mLastX, mLastY))
+        return "Set the amount of velocity scaling applied.";
+    }
+    if (mDropdownParam != iplug::kNoParameter && Hit(
+          S(mDropdownX, mDropdownY, mDropdownWidth,
+            mDropdownRowHeight * GetParam(mDropdownParam)->NDisplayTexts()), mLastX, mLastY))
+      return "Choose an option from this menu.";
+
+    for (int parameter = 0; parameter < kNumRebowParams; ++parameter)
+    {
+      if (!Hit(ParameterRect(parameter), mLastX, mLastY))
+        continue;
+
+      switch (parameter)
+      {
+        case kExpressionCC:
+        case kDynamicsCC:
+          return MidiCC::Description(Raw(parameter));
+        case kExpressionMin:
+        case kDynamicsMin:
+          return "Set the curve's minimum CC value.";
+        case kExpressionMax:
+        case kDynamicsMax:
+          return "Set the curve's peak CC value.";
+        case kExpressionAttackMs:
+        case kDynamicsAttackMs:
+          return "Set the time to reach the curve peak.";
+        case kExpressionDecayMs:
+        case kDynamicsDecayMs:
+          return "Set how long the curve falls to minimum.";
+        case kExpressionAttackShape:
+        case kDynamicsAttackShape:
+          return "Shape the rise from minimum to peak.";
+        case kExpressionDecayShape:
+        case kDynamicsDecayShape:
+          return "Shape the fall from peak to minimum.";
+        case kExpressionVelocityToAttackShape:
+        case kDynamicsVelocityToAttackShape:
+          return "Set how note velocity changes attack shape.";
+        case kExpressionVelocityToAttackTime:
+        case kDynamicsVelocityToAttackTime:
+          return "Set how note velocity shortens attack time.";
+        case kExpressionRetrigger:
+        case kDynamicsRetrigger:
+          return "Choose how new notes retrigger this curve.";
+        case kExpressionBlendTimeMs:
+        case kDynamicsBlendTimeMs:
+          return "Set the soft-retrigger blend duration.";
+        case kExpressionBlendShape:
+        case kDynamicsBlendShape:
+          return "Shape the soft-retrigger transition.";
+        case kNoteLength:
+          return "Set the curve duration from tempo and meter.";
+        case kResolutionHz:
+          return "Set how often generated MIDI CCs are sent.";
+        case kExpressionMute:
+        case kDynamicsMute:
+          return "Mute this output; mute overrides solo.";
+        case kExpressionSolo:
+        case kDynamicsSolo:
+          return "Solo this output; multiple outputs can be soloed.";
+      }
+    }
+
+    for (const auto& entry : kHeaderParameters)
+    {
+      if (Hit(S(entry.x, 38, entry.width, 16), mLastX, mLastY))
+        return "Double-click to reset these parameters.";
+    }
+
+    if (Hit(S(40, 150, 800, 200), mLastX, mLastY))
+      return "Preview of the generated MIDI CC curves.";
+    return "Hover over a control to see what it does.";
+  }
+
+  int HoveredParameter() const
+  {
+    if (mBehaviourPage)
+    {
+      if (Hit(S(250, 150, 180, 30), mLastX, mLastY))
+        return -2;
+      if (Hit(S(450, 150, 300, 30), mLastX, mLastY))
+        return -3;
+    }
+    if (mDropdownParam != iplug::kNoParameter &&
+        Hit(S(mDropdownX, mDropdownY, mDropdownWidth,
+              mDropdownRowHeight * GetParam(mDropdownParam)->NDisplayTexts()),
+            mLastX, mLastY))
+      return mDropdownParam;
+
+    for (int parameter = 0; parameter < kNumRebowParams; ++parameter)
+    {
+      if (Hit(ParameterRect(parameter), mLastX, mLastY))
+        return parameter;
+    }
+    return iplug::kNoParameter;
+  }
+
+  iplug::igraphics::IRECT TooltipRect() const
+  {
+    return S(350, kDesignHeight - 34.0f, 350, 22);
+  }
+
+  void DrawTooltip(iplug::igraphics::IGraphics& graphics)
+  {
+    const auto rect = TooltipRect();
+    std::string text;
+    iplug::igraphics::IColor color = Colours::MutedDark;
+
+    if (mTooltipMode == 0)
+    {
+      text = HoverDescription();
+      color = Colours::Text;
+    }
+    else if (mTooltipMode == 1)
+    {
+      const int parameter = HoveredParameter();
+      if (parameter == -2)
+        text = "Velocity Scaling";
+      else if (parameter == -3)
+        text = "Velocity Scale Ratio";
+      else if (parameter != iplug::kNoParameter)
+      {
+        const auto* param = GetParam(parameter);
+        text = param ? param->GetName() : "";
+      }
+      else
+        text = "Parameter name";
+      color = Colours::Text;
+    }
+    else
+    {
+      text = "Tooltips disabled";
+    }
+
+    graphics.DrawText(iplug::igraphics::IText(9 * mFontScale, color, "Roboto-Regular",
+                                               iplug::igraphics::EAlign::Near),
+                      text.c_str(), rect);
+  }
+
   void MenuBox(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y, float width,
                float height, const char* label, bool labelLeft)
   {
     const auto rect = S(x, y, width, height);
     const bool hovered = Hit(rect, mLastX, mLastY);
     if (labelLeft)
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kMutedDark, "Roboto-Regular",
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular",
                                                   iplug::igraphics::EAlign::Far), label,
                         S(x - 130, y, 122, height));
     else
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kMutedDark, "Roboto-Regular"), label,
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular"), label,
                         S(x, 38, width, 16));
 
-    graphics.FillRect(kPanel, rect);
-    graphics.DrawRect(hovered ? kText : kBorder, rect);
+    graphics.FillRect(Colours::Panel, rect);
+    graphics.DrawRect(hovered ? Colours::Text : Colours::Border, rect);
     const char* const text = parameter == kExpressionRetrigger || parameter == kDynamicsRetrigger
       ? (std::array<const char*, 4>{"Soft", "Hard", "Ignore", "Legato"})[static_cast<std::size_t>(Raw(parameter))]
       : GetParam(parameter)->GetDisplayText(Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kText, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Near), text,
                       rect.GetPadded(-8).GetReducedFromRight(16));
-    Text(graphics, "v", x + width - 16, y + height * 0.5f, 11, kText,
+    Text(graphics, "v", x + width - 16, y + height * 0.5f, 11, Colours::Text,
          iplug::igraphics::EAlign::Center);
   }
 
@@ -450,15 +737,15 @@ private:
     const int selected = Raw(mDropdownParam);
     const auto menuBounds = S(mDropdownX, mDropdownY, mDropdownWidth,
                               mDropdownRowHeight * param->NDisplayTexts());
-    graphics.FillRect(kPanel, menuBounds);
-    graphics.DrawRect(kBorder, menuBounds);
+    graphics.FillRect(Colours::Panel, menuBounds);
+    graphics.DrawRect(Colours::Border, menuBounds);
 
     for (int item = 0; item < param->NDisplayTexts(); ++item)
     {
       const auto row = DropdownItemRect(item).GetPadded(-1.0f);
       if (item == selected || Hit(DropdownItemRect(item), mLastX, mLastY))
-        graphics.FillRect(kGrid, row);
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kText, "Roboto-Regular",
+        graphics.FillRect(Colours::Grid, row);
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
                                                  iplug::igraphics::EAlign::Near),
                         param->GetDisplayText(item), row.GetPadded(-6.0f));
     }
@@ -478,10 +765,35 @@ private:
                 int mode)
   {
     const auto rect = S(x, y, size, size);
-    graphics.FillRect(kPanel, rect);
-    const auto borderColor = HoverOrDrag(parameter) ? kText : kBorder;
+    graphics.FillRect(Colours::Panel, rect);
+    const auto borderColor = HoverOrDrag(parameter) ? Colours::Text : Colours::Border;
     graphics.DrawRect(borderColor, rect);
-    Line(graphics, kGrid, x, mode == 1 ? y : y + size, x + size, mode == 1 ? y + size : y);
+    Line(graphics, Colours::Grid, x, mode == 1 ? y : y + size, x + size, mode == 1 ? y + size : y);
+
+    int appliedShape = 0;
+    bool hasAppliedShape = false;
+    const bool expressionAttack = parameter == kExpressionAttackShape;
+    const bool dynamicsAttack = parameter == kDynamicsAttackShape;
+    if (expressionAttack || dynamicsAttack)
+    {
+      const int channel = mDisplayData.lastNoteChannel;
+      if (channel >= 0 && channel < 16)
+      {
+        const std::size_t index = static_cast<std::size_t>(channel);
+        const double velocity = expressionAttack
+          ? mDisplayData.expressionVelocity[index]
+          : mDisplayData.dynamicsVelocity[index];
+        const int baseShape = Raw(parameter);
+        const int velocityShape = Raw(expressionAttack
+          ? kExpressionVelocityToAttackShape
+          : kDynamicsVelocityToAttackShape);
+        RebowOutputParameters spec = GraphOutput(expressionAttack);
+        spec.attackShape = baseShape;
+        spec.velocityToAttackShape = velocityShape;
+        appliedShape = static_cast<int>(std::lround(spec.EffectiveAttackShape(velocity)));
+        hasAppliedShape = appliedShape != baseShape;
+      }
+    }
 
     for (int point = 0; point < 24; ++point)
     {
@@ -491,7 +803,36 @@ private:
       const double yB = ShapeValue(parameter, b);
       const double drawA = mode == 1 ? 1.0 - (1.0 - yA) : 1.0 - yA;
       const double drawB = mode == 1 ? 1.0 - (1.0 - yB) : 1.0 - yB;
-      Line(graphics, kText, x + size * static_cast<float>(a), y + size * static_cast<float>(drawA),
+
+      if (hasAppliedShape)
+      {
+        const double powerA = std::pow(4.0, (appliedShape - 50.0) / 50.0);
+        const double powerB = std::pow(4.0, (appliedShape - 50.0) / 50.0);
+        const double smoothA = a * a * (3.0 - 2.0 * a);
+        const double smoothB = b * b * (3.0 - 2.0 * b);
+        const double appliedA = 1.0 - std::pow(smoothA, powerA);
+        const double appliedB = 1.0 - std::pow(smoothB, powerB);
+        const float left = x + size * static_cast<float>(a);
+        const float right = x + size * static_cast<float>(b);
+        const float top = y + size * std::min(static_cast<float>(drawA),
+                                              static_cast<float>(appliedA));
+        const float bottom = y + size * std::max(static_cast<float>(drawA),
+                                                 static_cast<float>(appliedA));
+        const float topB = y + size * std::min(static_cast<float>(drawB),
+                                                static_cast<float>(appliedB));
+        const float bottomB = y + size * std::max(static_cast<float>(drawB),
+                                                   static_cast<float>(appliedB));
+        if (std::abs(bottom - top) > 0.1f)
+          graphics.FillRect(expressionAttack ? Colours::Expression.WithOpacity(0.55f)
+                                             : Colours::Dynamics.WithOpacity(0.55f),
+                            S(left, top, right - left, std::max(bottom - top,
+                                                                bottomB - topB)));
+        Line(graphics, expressionAttack ? Colours::Expression : Colours::Dynamics,
+             left, y + size * static_cast<float>(appliedA),
+             right, y + size * static_cast<float>(appliedB));
+      }
+
+      Line(graphics, Colours::Text, x + size * static_cast<float>(a), y + size * static_cast<float>(drawA),
            x + size * static_cast<float>(b), y + size * static_cast<float>(drawB));
     }
   }
@@ -502,18 +843,18 @@ private:
     const int value = Raw(parameter);
     if (value == neutral)
     {
-      Line(graphics, kMuted, x + 3, y, x + 3, y + height);
+      Line(graphics, Colours::Muted, x + 3, y, x + 3, y + height);
       return;
     }
 
     const auto rect = S(x, y, 6, height);
-    graphics.FillRect(kPanel, rect);
+    graphics.FillRect(Colours::Panel, rect);
     const float valueY = y + height * (1.0f - value / 100.0f);
     const float neutralY = y + height * (1.0f - neutral / 100.0f);
     graphics.FillRect(color, S(x, std::min(valueY, neutralY), 6, std::abs(valueY - neutralY)));
     if (neutral > 0)
-      Line(graphics, kText.WithOpacity(0.5f), x - 1, neutralY, x + 7, neutralY);
-    graphics.DrawRect(HoverOrDrag(parameter) ? kText : color.WithOpacity(0.6f), rect);
+      Line(graphics, Colours::Text.WithOpacity(0.5f), x - 1, neutralY, x + 7, neutralY);
+    graphics.DrawRect(HoverOrDrag(parameter) ? Colours::Text : color.WithOpacity(0.6f), rect);
   }
 
   void HorizontalSlider(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y,
@@ -523,16 +864,16 @@ private:
     const auto rect = S(x, y, width, height);
     const int value = Raw(parameter);
     const float fraction = static_cast<float>(value - minimum) / (maximum - minimum);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kMutedDark, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), label,
                       S(x - 130, y, 122, height));
-    graphics.FillRect(kPanel, rect);
-    graphics.FillRect(kText.WithOpacity(0.25f), S(x, y, width * fraction, height));
-    graphics.FillRect(kText, S(x + std::max(0.0f, width * fraction - 2), y, 2, height));
-    graphics.DrawRect(HoverOrDrag(parameter) ? kText : kBorder, rect);
+    graphics.FillRect(Colours::Panel, rect);
+    graphics.FillRect(Colours::Text.WithOpacity(0.25f), S(x, y, width * fraction, height));
+    graphics.FillRect(Colours::Text, S(x + std::max(0.0f, width * fraction - 2), y, 2, height));
+    graphics.DrawRect(HoverOrDrag(parameter) ? Colours::Text : Colours::Border, rect);
     char display[32];
     std::snprintf(display, sizeof(display), "%d %s", value, unit);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, kText, "Roboto-Regular"), display, rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"), display, rect);
   }
 
   void Graph(iplug::igraphics::IGraphics& graphics)
@@ -542,13 +883,13 @@ private:
     constexpr float width = 800;
     constexpr float height = 200;
     const auto bounds = S(x, y, width, height);
-    graphics.FillRect(kPanel, bounds);
+    graphics.FillRect(Colours::Panel, bounds);
 
-    Line(graphics, kGrid, x, y, x + width, y);
-    Line(graphics, kGrid, x, y + height * 0.5f, x + width, y + height * 0.5f);
-    Line(graphics, kGrid, x, y + height, x + width, y + height);
-    DrawRange(graphics, kExpressionMin, kExpressionMax, kExpression.WithOpacity(0.25f));
-    DrawRange(graphics, kDynamicsMin, kDynamicsMax, kDynamics.WithOpacity(0.25f));
+    Line(graphics, Colours::Grid, x, y, x + width, y);
+    Line(graphics, Colours::Grid, x, y + height * 0.5f, x + width, y + height * 0.5f);
+    Line(graphics, Colours::Grid, x, y + height, x + width, y + height);
+    DrawRange(graphics, kExpressionMin, kExpressionMax, Colours::Expression.WithOpacity(0.25f));
+    DrawRange(graphics, kDynamicsMin, kDynamicsMax, Colours::Dynamics.WithOpacity(0.25f));
 
     const double length = mNoteLength();
     const int channel = mDisplayData.lastNoteChannel;
@@ -565,19 +906,19 @@ private:
     const double expressionAttack = expression.EffectiveAttack(expressionVelocity, length) / 1000.0;
     const double dynamicsAttack = dynamics.EffectiveAttack(dynamicsVelocity, length) / 1000.0;
     if (expressionAttack <= length)
-      Line(graphics, kExpression.WithOpacity(0.5f), x + width * static_cast<float>(expressionAttack / length),
+      Line(graphics, Colours::Expression.WithOpacity(0.5f), x + width * static_cast<float>(expressionAttack / length),
            y, x + width * static_cast<float>(expressionAttack / length), y + height);
     if (dynamicsAttack <= length)
-      Line(graphics, kDynamics.WithOpacity(0.5f), x + width * static_cast<float>(dynamicsAttack / length),
+      Line(graphics, Colours::Dynamics.WithOpacity(0.5f), x + width * static_cast<float>(dynamicsAttack / length),
            y, x + width * static_cast<float>(dynamicsAttack / length), y + height);
 
     for (int segment = 0; segment < 256; ++segment)
     {
       const double t0 = length * segment / 256.0;
       const double t1 = length * (segment + 1) / 256.0;
-      DrawEnvelopeSegment(graphics, kExpression, expression, expressionVelocity,
+      DrawEnvelopeSegment(graphics, Colours::Expression, expression, expressionVelocity,
                           expressionBlend, expressionBlendValue, length, t0, t1);
-      DrawEnvelopeSegment(graphics, kDynamics, dynamics, dynamicsVelocity,
+      DrawEnvelopeSegment(graphics, Colours::Dynamics, dynamics, dynamicsVelocity,
                           dynamicsBlend, dynamicsBlendValue, length, t0, t1);
     }
 
@@ -589,7 +930,7 @@ private:
           mDisplayData.expressionAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
         const float expressionY = y + height * (1.0f -
           std::clamp(mDisplayData.expression[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(kText, mOffsetX + dotX * mScaleX, mOffsetY + expressionY * mScaleY,
+        graphics.FillCircle(Colours::Text, mOffsetX + dotX * mScaleX, mOffsetY + expressionY * mScaleY,
                             std::max(2.0f, 3.0f * mFontScale));
       }
       if (mDisplayData.dynamicsActive[static_cast<std::size_t>(channel)])
@@ -598,26 +939,26 @@ private:
           mDisplayData.dynamicsAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
         const float dynamicsY = y + height * (1.0f -
           std::clamp(mDisplayData.dynamics[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(kText, mOffsetX + dotX * mScaleX, mOffsetY + dynamicsY * mScaleY,
+        graphics.FillCircle(Colours::Text, mOffsetX + dotX * mScaleX, mOffsetY + dynamicsY * mScaleY,
                             std::max(2.0f, 3.0f * mFontScale));
       }
     }
 
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, kMuted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "127",
                       S(5, y - 5, 28, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, kMuted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "64",
                       S(14, y + height * 0.5f - 5, 19, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, kMuted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "0",
                       S(22, y + height - 10, 11, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, kMuted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Near), "0.00 s",
                       S(x, y + height + 7, 100, 12));
     char endLabel[32];
     std::snprintf(endLabel, sizeof(endLabel), "%.2f s", length);
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, kMuted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), endLabel,
                       S(x + width - 100, y + height + 7, 100, 12));
   }
@@ -634,7 +975,7 @@ private:
 
   RebowOutputParameters GraphOutput(bool expression) const
   {
-    return {
+    RebowOutputParameters output{
       Raw(expression ? kExpressionCC : kDynamicsCC),
       Raw(expression ? kExpressionMin : kDynamicsMin),
       Raw(expression ? kExpressionMax : kDynamicsMax),
@@ -648,6 +989,9 @@ private:
       Raw(expression ? kExpressionBlendTimeMs : kDynamicsBlendTimeMs),
       Raw(expression ? kExpressionBlendShape : kDynamicsBlendShape)
     };
+    output.velocityScaleMode = mGetVelocityScaleMode();
+    output.velocityScaleRatio = mGetVelocityScaleRatio();
+    return output;
   }
 
   void DrawEnvelopeSegment(iplug::igraphics::IGraphics& graphics,
@@ -682,36 +1026,36 @@ private:
   {
     switch (parameter)
     {
-      case kExpressionCC: return S(104, 56, 56, 22);
-      case kExpressionMin: return S(166, 56, 56, 22);
-      case kExpressionMax: return S(228, 56, 56, 22);
-      case kDynamicsCC: return S(104, 86, 56, 22);
-      case kDynamicsMin: return S(166, 86, 56, 22);
-      case kDynamicsMax: return S(228, 86, 56, 22);
-      case kExpressionAttackMs: return S(300, 56, 56, 22);
-      case kExpressionDecayMs: return S(406, 56, 56, 22);
-      case kDynamicsAttackMs: return S(300, 86, 56, 22);
-      case kDynamicsDecayMs: return S(406, 86, 56, 22);
-      case kExpressionBlendTimeMs: return S(756, 56, 56, 22);
-      case kExpressionBlendShape: return S(818, 56, 22, 22);
-      case kDynamicsBlendTimeMs: return S(756, 86, 56, 22);
-      case kDynamicsBlendShape: return S(818, 86, 22, 22);
-      case kExpressionAttackShape: return S(372, 56, 22, 22);
-      case kExpressionDecayShape: return S(468, 56, 22, 22);
-      case kDynamicsAttackShape: return S(372, 86, 22, 22);
-      case kDynamicsDecayShape: return S(468, 86, 22, 22);
-      case kExpressionVelocityToAttackShape: return S(358, 56, 10, 22);
-      case kDynamicsVelocityToAttackShape: return S(358, 86, 10, 22);
-      case kExpressionVelocityToAttackTime: return S(288, 56, 10, 22);
-      case kDynamicsVelocityToAttackTime: return S(288, 86, 10, 22);
+      case kExpressionCC: return S(156, 56, 56, 22);
+      case kExpressionMin: return S(218, 56, 56, 22);
+      case kExpressionMax: return S(280, 56, 56, 22);
+      case kDynamicsCC: return S(156, 86, 56, 22);
+      case kDynamicsMin: return S(218, 86, 56, 22);
+      case kDynamicsMax: return S(280, 86, 56, 22);
+      case kExpressionAttackMs: return S(350, 56, 56, 22);
+      case kExpressionDecayMs: return S(450, 56, 56, 22);
+      case kDynamicsAttackMs: return S(350, 86, 56, 22);
+      case kDynamicsDecayMs: return S(450, 86, 56, 22);
+      case kExpressionBlendTimeMs: return S(772, 56, 56, 22);
+      case kExpressionBlendShape: return S(834, 56, 22, 22);
+      case kDynamicsBlendTimeMs: return S(772, 86, 56, 22);
+      case kDynamicsBlendShape: return S(834, 86, 22, 22);
+      case kExpressionAttackShape: return S(422, 56, 22, 22);
+      case kExpressionDecayShape: return S(512, 56, 22, 22);
+      case kDynamicsAttackShape: return S(422, 86, 22, 22);
+      case kDynamicsDecayShape: return S(512, 86, 22, 22);
+      case kExpressionVelocityToAttackShape: return S(410, 56, 10, 22);
+      case kDynamicsVelocityToAttackShape: return S(410, 86, 10, 22);
+      case kExpressionVelocityToAttackTime: return S(338, 56, 10, 22);
+      case kDynamicsVelocityToAttackTime: return S(338, 86, 10, 22);
       case kResolutionHz: return S(130, 376, 200, 22);
       case kNoteLength: return S(720, 376, 120, 22);
-      case kExpressionRetrigger: return S(630, 56, 120, 22);
-      case kDynamicsRetrigger: return S(630, 86, 120, 22);
-      case kExpressionMute: return S(504, 56, 22, 22);
-      case kExpressionSolo: return S(532, 56, 22, 22);
-      case kDynamicsMute: return S(504, 86, 22, 22);
-      case kDynamicsSolo: return S(532, 86, 22, 22);
+      case kExpressionRetrigger: return S(646, 56, 120, 22);
+      case kDynamicsRetrigger: return S(646, 86, 120, 22);
+      case kExpressionMute: return S(100, 56, 22, 22);
+      case kExpressionSolo: return S(128, 56, 22, 22);
+      case kDynamicsMute: return S(100, 86, 22, 22);
+      case kDynamicsSolo: return S(128, 86, 22, 22);
       default: return {0, 0, 0, 0};
     }
   }
@@ -840,6 +1184,14 @@ private:
   float mDropdownRowHeight = 0.0f;
   bool mDecayShape = false;
   DragMode mDragMode = DragMode::Value;
+  int mTooltipMode = 0;
+  bool mBehaviourPage = false;
+  bool mBehaviourDropdownOpen = false;
+  bool mBehaviourRatioDragging = false;
+  std::function<int()> mGetVelocityScaleMode;
+  std::function<void(int)> mSetVelocityScaleMode;
+  std::function<int()> mGetVelocityScaleRatio;
+  std::function<void(int)> mSetVelocityScaleRatio;
   RebowDisplayData mDisplayData;
 };
 #endif

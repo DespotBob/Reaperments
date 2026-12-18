@@ -72,6 +72,13 @@ public:
   RebowPlugin(const iplug::InstanceInfo& info);
 
 #if IPLUG_EDITOR
+  void SetVelocityScaleMode(int mode) { mVelocityScaleMode = mode; }
+  void SetVelocityScaleRatio(int ratio) { mVelocityScaleRatio = ratio; }
+  int GetVelocityScaleMode() const { return mVelocityScaleMode; }
+  int GetVelocityScaleRatio() const { return mVelocityScaleRatio; }
+#endif
+
+#if IPLUG_EDITOR
   bool OnHostRequestingSupportedViewConfiguration(int width, int height) override;
   void OnHostSelectedViewConfiguration(int width, int height) override;
 #endif
@@ -85,6 +92,9 @@ public:
 
 private:
   RebowEngine::Parameters ReadParameters() const;
+
+  int mVelocityScaleMode = 0;
+  int mVelocityScaleRatio = 100;
 
   RebowEngine mEngine;
   std::vector<iplug::IMidiMsg> mPendingMidi;

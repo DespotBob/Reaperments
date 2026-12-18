@@ -124,7 +124,11 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       return RebowEngine::NoteLengthSeconds(
         static_cast<int>(std::lround(GetParam(kNoteLength)->Value())),
         GetTempo(), numerator, denominator);
-    }), kCtrlTagRebowUI);
+    }, [this]() { return mVelocityScaleMode; },
+       [this](int mode) { mVelocityScaleMode = mode; },
+       [this]() { return mVelocityScaleRatio; },
+       [this](int ratio) { mVelocityScaleRatio = ratio; }),
+    kCtrlTagRebowUI);
   };
 #endif
 }
@@ -176,6 +180,8 @@ RebowEngine::Parameters RebowPlugin::ReadParameters() const
   parameters.expressionSolo = ReadInt(*this, kExpressionSolo) != 0;
   parameters.dynamicsMute = ReadInt(*this, kDynamicsMute) != 0;
   parameters.dynamicsSolo = ReadInt(*this, kDynamicsSolo) != 0;
+  parameters.velocityScaleMode = mVelocityScaleMode;
+  parameters.velocityScaleRatio = mVelocityScaleRatio;
   return parameters;
 }
 

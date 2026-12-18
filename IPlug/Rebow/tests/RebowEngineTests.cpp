@@ -4,6 +4,7 @@ void TestNoteLength();
 void TestSampleAccurateOutputAndPassThrough();
 void TestVelocityShortensAttack();
 void TestOutputParametersClass();
+void TestBehaviorVelocityScaling();
 void TestRetriggerModes();
 void TestIndependentRetriggerModes();
 void TestLegatoRetriggerModes();
@@ -16,6 +17,7 @@ int main()
   TestSampleAccurateOutputAndPassThrough();
   TestVelocityShortensAttack();
   TestOutputParametersClass();
+  TestBehaviorVelocityScaling();
   TestRetriggerModes();
   TestIndependentRetriggerModes();
   TestLegatoRetriggerModes();

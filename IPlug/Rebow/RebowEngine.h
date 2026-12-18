@@ -43,11 +43,13 @@ public:
     bool expressionSolo = false;
     bool dynamicsMute = false;
     bool dynamicsSolo = false;
+    int velocityScaleMode = 0;
+    int velocityScaleRatio = 100;
   };
 
   static RebowOutputParameters ExpressionOutput(const Parameters& parameters)
   {
-    return {
+    RebowOutputParameters output{
       parameters.expressionCC,
       parameters.expressionMin,
       parameters.expressionMax,
@@ -61,11 +63,14 @@ public:
       parameters.expressionBlendTimeMs,
       parameters.expressionBlendShape
     };
+    output.velocityScaleMode = parameters.velocityScaleMode;
+    output.velocityScaleRatio = parameters.velocityScaleRatio;
+    return output;
   }
 
   static RebowOutputParameters DynamicsOutput(const Parameters& parameters)
   {
-    return {
+    RebowOutputParameters output{
       parameters.dynamicsCC,
       parameters.dynamicsMin,
       parameters.dynamicsMax,
@@ -79,6 +84,9 @@ public:
       parameters.dynamicsBlendTimeMs,
       parameters.dynamicsBlendShape
     };
+    output.velocityScaleMode = parameters.velocityScaleMode;
+    output.velocityScaleRatio = parameters.velocityScaleRatio;
+    return output;
   }
 
   struct MidiEvent

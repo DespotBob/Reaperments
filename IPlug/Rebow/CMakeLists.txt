@@ -36,6 +36,7 @@ if(REBOW_BUILD_PLUGIN)
       RebowPlugin.h
       RebowEngine.h
       RebowOutputParameters.h
+      RebowColors.h
       RebowUIControl.h
       config.h
     FORMATS VST3
