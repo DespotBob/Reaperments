@@ -8,11 +8,15 @@
 
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
+#include "RebowBackgroundControl.h"
 #include "RebowBehaviourControl.h"
 #include "RebowGraphControl.h"
 #include "RebowResolutionControl.h"
 #include "RebowUIControl.h"
 #include "RebowVelocityBarControl.h"
+#include "RebowValueBoxControl.h"
+#include "RebowShapeBoxControl.h"
+#include "RebowMenuBoxControl.h"
 
 namespace
 {
@@ -102,6 +106,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
 
     if (graphics->NControls())
     {
+      if (auto* background = graphics->GetControlWithTag(kCtrlTagRebowBackground))
+        background->SetTargetAndDrawRECTs(bounds);
       if (auto* ui = graphics->GetControlWithTag(kCtrlTagRebowUI))
         ui->SetTargetAndDrawRECTs(bounds);
       if (auto* graph = graphics->GetControlWithTag(kCtrlTagRebowGraph))
@@ -118,6 +124,48 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         dynamicsTime->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 338, 86, 22));
       if (auto* dynamicsShape = graphics->GetControlWithTag(kCtrlTagRebowDynamicsShapeBar))
         dynamicsShape->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 410, 86, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionCC))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 156, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionMin))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 218, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionMax))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 280, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionAttackMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 350, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionDecayMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 450, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsCC))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 156, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsMin))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 218, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsMax))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 280, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsAttackMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 350, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsDecayMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 450, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueExpressionBlendTimeMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 772, 56));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowValueDynamicsBlendTimeMs))
+        control->SetTargetAndDrawRECTs(RebowValueBoxControl::BoundsFor(bounds, 772, 86));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeExpressionAttack))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 422, 56, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeExpressionDecay))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 512, 56, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeDynamicsAttack))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 422, 86, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeDynamicsDecay))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 512, 86, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeExpressionBlend))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 834, 56, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowShapeDynamicsBlend))
+        control->SetTargetAndDrawRECTs(RebowShapeBoxControl::BoundsFor(bounds, 834, 86, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowMenuExpressionRetrigger))
+        control->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(bounds, 646, 56, 120, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowMenuDynamicsRetrigger))
+        control->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(bounds, 646, 86, 120, 22));
+      if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowMenuNoteLength))
+        control->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22));
       if (auto* title = graphics->GetControlWithTag(kCtrlTagRebowTitle))
         title->SetTargetAndDrawRECTs(bounds);
       return;
@@ -133,7 +181,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       graphics->LoadFont("Roboto-Regular", "Segoe UI",
                          iplug::igraphics::ETextStyle::Normal);
     }
-    graphics->AttachPanelBackground(iplug::igraphics::IColor(255, 20, 23, 26));
+    graphics->AttachControl(new RebowBackgroundControl(bounds, mColours),
+                            kCtrlTagRebowBackground);
     auto noteLength = [this]() {
       int numerator = 4;
       int denominator = 4;
@@ -161,6 +210,41 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       [this](int ratio) { mVelocityScaleRatio = ratio; },
       mColours);
     graphics->AttachControl(behaviour, kCtrlTagRebowBehaviour);
+    behaviour->SetVisibleChangedFunc([graphics](bool behaviourVisible) {
+      static constexpr int kNormalPageTags[] = {
+        kCtrlTagRebowResolution,
+        kCtrlTagRebowExpressionTimeBar,
+        kCtrlTagRebowExpressionShapeBar,
+        kCtrlTagRebowDynamicsTimeBar,
+        kCtrlTagRebowDynamicsShapeBar,
+        kCtrlTagRebowValueExpressionCC,
+        kCtrlTagRebowValueExpressionMin,
+        kCtrlTagRebowValueExpressionMax,
+        kCtrlTagRebowValueExpressionAttackMs,
+        kCtrlTagRebowValueExpressionDecayMs,
+        kCtrlTagRebowValueDynamicsCC,
+        kCtrlTagRebowValueDynamicsMin,
+        kCtrlTagRebowValueDynamicsMax,
+        kCtrlTagRebowValueDynamicsAttackMs,
+        kCtrlTagRebowValueDynamicsDecayMs,
+        kCtrlTagRebowValueExpressionBlendTimeMs,
+        kCtrlTagRebowValueDynamicsBlendTimeMs,
+        kCtrlTagRebowShapeExpressionAttack,
+        kCtrlTagRebowShapeExpressionDecay,
+        kCtrlTagRebowShapeDynamicsAttack,
+        kCtrlTagRebowShapeDynamicsDecay,
+        kCtrlTagRebowShapeExpressionBlend,
+        kCtrlTagRebowShapeDynamicsBlend,
+        kCtrlTagRebowMenuExpressionRetrigger,
+        kCtrlTagRebowMenuDynamicsRetrigger,
+        kCtrlTagRebowMenuNoteLength
+      };
+      for (int tag : kNormalPageTags)
+      {
+        if (auto* control = graphics->GetControlWithTag(tag))
+          control->Hide(behaviourVisible);
+      }
+    });
     auto* expressionTimeBar = new RebowVelocityBarControl(
       RebowVelocityBarControl::BoundsFor(bounds, 338, 56, 22),
       kExpressionVelocityToAttackTime, 22, 0, mColours, true);
@@ -181,6 +265,58 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
                                   [this]() { return mVelocityScaleMode; },
                                   [this]() { return mVelocityScaleRatio; },
                                   mColours);
+    auto attachValue = [&](int tag, int parameter, float x, float y,
+                           const iplug::igraphics::IColor& color) {
+      auto* control = new RebowValueBoxControl(
+        RebowValueBoxControl::BoundsFor(bounds, x, y),
+        parameter, color, noteLength,
+        [ui, parameter]() { return ui->IsParameterHovered(parameter); },
+        mColours);
+      graphics->AttachControl(control, tag);
+    };
+    attachValue(kCtrlTagRebowValueExpressionCC, kExpressionCC, 156, 56, mColours.Expression());
+    attachValue(kCtrlTagRebowValueExpressionMin, kExpressionMin, 218, 56, mColours.Expression());
+    attachValue(kCtrlTagRebowValueExpressionMax, kExpressionMax, 280, 56, mColours.Expression());
+    attachValue(kCtrlTagRebowValueExpressionAttackMs, kExpressionAttackMs, 350, 56, mColours.Expression());
+    attachValue(kCtrlTagRebowValueExpressionDecayMs, kExpressionDecayMs, 450, 56, mColours.Expression());
+    attachValue(kCtrlTagRebowValueDynamicsCC, kDynamicsCC, 156, 86, mColours.Dynamics());
+    attachValue(kCtrlTagRebowValueDynamicsMin, kDynamicsMin, 218, 86, mColours.Dynamics());
+    attachValue(kCtrlTagRebowValueDynamicsMax, kDynamicsMax, 280, 86, mColours.Dynamics());
+    attachValue(kCtrlTagRebowValueDynamicsAttackMs, kDynamicsAttackMs, 350, 86, mColours.Dynamics());
+    attachValue(kCtrlTagRebowValueDynamicsDecayMs, kDynamicsDecayMs, 450, 86, mColours.Dynamics());
+    attachValue(kCtrlTagRebowValueExpressionBlendTimeMs, kExpressionBlendTimeMs, 772, 56, mColours.Text());
+    attachValue(kCtrlTagRebowValueDynamicsBlendTimeMs, kDynamicsBlendTimeMs, 772, 86, mColours.Text());
+
+    auto attachShape = [&](int tag, int parameter, float x, float y, int mode) {
+      auto* control = new RebowShapeBoxControl(
+        RebowShapeBoxControl::BoundsFor(bounds, x, y, 22),
+        parameter, 22, mode,
+        [this]() { return mVelocityScaleMode; },
+        [this]() { return mVelocityScaleRatio; },
+        [ui, parameter]() { return ui->IsParameterHovered(parameter); },
+        mColours);
+      graphics->AttachControl(control, tag);
+    };
+    attachShape(kCtrlTagRebowShapeExpressionAttack, kExpressionAttackShape, 422, 56, 0);
+    attachShape(kCtrlTagRebowShapeExpressionDecay, kExpressionDecayShape, 512, 56, 1);
+    attachShape(kCtrlTagRebowShapeDynamicsAttack, kDynamicsAttackShape, 422, 86, 0);
+    attachShape(kCtrlTagRebowShapeDynamicsDecay, kDynamicsDecayShape, 512, 86, 1);
+    attachShape(kCtrlTagRebowShapeExpressionBlend, kExpressionBlendShape, 834, 56, 2);
+    attachShape(kCtrlTagRebowShapeDynamicsBlend, kDynamicsBlendShape, 834, 86, 2);
+
+    auto attachMenu = [&](int tag, int parameter, float x, float y,
+                          float width, float height, const char* label, bool labelLeft) {
+      auto* control = new RebowMenuBoxControl(
+        RebowMenuBoxControl::BoundsFor(bounds, x, y, width, height),
+        parameter, label, labelLeft,
+        [ui, parameter]() { return ui->IsParameterHovered(parameter); },
+        mColours);
+      graphics->AttachControl(control, tag);
+    };
+    attachMenu(kCtrlTagRebowMenuExpressionRetrigger, kExpressionRetrigger, 646, 56, 120, 22, "", false);
+    attachMenu(kCtrlTagRebowMenuDynamicsRetrigger, kDynamicsRetrigger, 646, 86, 120, 22, "", false);
+    attachMenu(kCtrlTagRebowMenuNoteLength, kNoteLength, 720, 376, 120, 22, "NOTE LENGTH", true);
+
     ui->SetBehaviourControl(behaviour);
     resolution->SetHoverFunc([ui]() { return ui->IsResolutionSliderHovered(); });
     expressionTimeBar->SetHoverFunc([ui]() { return ui->IsParameterHovered(kExpressionVelocityToAttackTime); });
@@ -312,8 +448,11 @@ void RebowPlugin::ProcessBlock(iplug::sample** inputs, iplug::sample** outputs, 
 
 void RebowPlugin::OnIdle()
 {
-  // Both the main UI control and the graph control consume the display data.
-  mDisplaySender.TransmitDataToControlsWithTags(*this, {kCtrlTagRebowUI, kCtrlTagRebowGraph});
+  mDisplaySender.TransmitDataToControlsWithTags(*this, {
+    kCtrlTagRebowUI, kCtrlTagRebowGraph,
+    kCtrlTagRebowShapeExpressionAttack,
+    kCtrlTagRebowShapeDynamicsAttack
+  });
 }
 
 void RebowPlugin::OnReset()

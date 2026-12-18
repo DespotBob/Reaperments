@@ -51,10 +51,14 @@ if(REBOW_BUILD_PLUGIN)
       RebowOutputParameters.h
       RebowColors.h
       IRebowColours.h
+      RebowBackgroundControl.h
       RebowBehaviourControl.h
       RebowGraphControl.h
       RebowResolutionControl.h
       RebowVelocityBarControl.h
+      RebowValueBoxControl.h
+      RebowShapeBoxControl.h
+      RebowMenuBoxControl.h
       RebowUIControl.h
       config.h
     FORMATS VST3

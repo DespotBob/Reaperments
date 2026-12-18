@@ -91,47 +91,30 @@ public:
     ToggleButton(graphics, kExpressionSolo, "S", mColours.Expression());
     Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, mColours.Expression(),
          iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kExpressionCC, 156, 56, mColours.Expression());
-    ValueBox(graphics, kExpressionMin, 218, 56, mColours.Expression());
-    ValueBox(graphics, kExpressionMax, 280, 56, mColours.Expression());
+    // Value, shape, and menu boxes are drawn by their dedicated controls.
     // Drawn by RebowVelocityBarControl.
-    ValueBox(graphics, kExpressionAttackMs, 350, 56, mColours.Expression());
     // Drawn by RebowVelocityBarControl.
-    ShapeBox(graphics, kExpressionAttackShape, 422, 56, 22, 0);
-    ValueBox(graphics, kExpressionDecayMs, 450, 56, mColours.Expression());
-    ShapeBox(graphics, kExpressionDecayShape, 512, 56, 22, 1);
+    // Drawn by RebowShapeBoxControl.
+    // Drawn by RebowShapeBoxControl.
     ToggleButton(graphics, kDynamicsMute, "M", mColours.Dynamics());
     ToggleButton(graphics, kDynamicsSolo, "S", mColours.Dynamics());
     Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, mColours.Dynamics(),
          iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kDynamicsCC, 156, 86, mColours.Dynamics());
-    ValueBox(graphics, kDynamicsMin, 218, 86, mColours.Dynamics());
-    ValueBox(graphics, kDynamicsMax, 280, 86, mColours.Dynamics());
     // Drawn by RebowVelocityBarControl.
-    ValueBox(graphics, kDynamicsAttackMs, 350, 86, mColours.Dynamics());
     // Drawn by RebowVelocityBarControl.
-    ShapeBox(graphics, kDynamicsAttackShape, 422, 86, 22, 0);
-    ValueBox(graphics, kDynamicsDecayMs, 450, 86, mColours.Dynamics());
-    ShapeBox(graphics, kDynamicsDecayShape, 512, 86, 22, 1);
     Text(graphics, "Drag a value left/right to change it. Double-click a value", 12, 114, 9,
          mColours.Muted(), iplug::igraphics::EAlign::Near);
     Text(graphics, "to reset it, or a column header to reset the column.", 12, 126, 9,
          mColours.Muted(), iplug::igraphics::EAlign::Near);
 
-    MenuBox(graphics, kExpressionRetrigger, 646, 56, 120, 22, "", false);
-    ValueBox(graphics, kExpressionBlendTimeMs, 772, 56, mColours.Text());
-    ShapeBox(graphics, kExpressionBlendShape, 834, 56, 22, 2);
+    // Drawn by RebowMenuBoxControl.
 
-    MenuBox(graphics, kDynamicsRetrigger, 646, 86, 120, 22, "", false);
-    ValueBox(graphics, kDynamicsBlendTimeMs, 772, 86, mColours.Text());
-    ShapeBox(graphics, kDynamicsBlendShape, 834, 86, 22, 2);
 
     Text(graphics, "Blend", 784, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
     Text(graphics, "Shape", 829, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
     Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
 
     DrawTooltip(graphics);
-    MenuBox(graphics, kNoteLength, 720, 376, 120, 22, "NOTE LENGTH", true);
     DrawDropdownMenu(graphics);
   }
 
@@ -441,20 +424,6 @@ private:
     return defaults[static_cast<std::size_t>(parameter)];
   }
 
-  void ValueBox(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y,
-                const iplug::igraphics::IColor& color)
-  {
-    const auto rect = S(x, y, 56, 22);
-    graphics.FillRect(mColours.Panel(), rect);
-    graphics.DrawRect(HoverOrDrag(parameter) ? color : color.WithOpacity(0.45f), rect, nullptr, std::max(1.0f, mFontScale));
-    char text[32];
-    if (IsTime(parameter))
-      std::snprintf(text, sizeof(text), "%d ms", std::min(Raw(parameter), MaximumTime(parameter)));
-    else
-      std::snprintf(text, sizeof(text), "%d", Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular"), text, rect);
-  }
-
   void ToggleButton(iplug::igraphics::IGraphics& graphics, int parameter, const char* label,
                     const iplug::igraphics::IColor& color)
   {
@@ -645,31 +614,6 @@ private:
                       text.c_str(), rect);
   }
 
-  void MenuBox(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y, float width,
-               float height, const char* label, bool labelLeft)
-  {
-    const auto rect = S(x, y, width, height);
-    const bool hovered = Hit(rect, mLastX, mLastY);
-    if (labelLeft)
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.MutedDark(), "Roboto-Regular",
-                                                  iplug::igraphics::EAlign::Far), label,
-                        S(x - 130, y, 122, height));
-    else
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.MutedDark(), "Roboto-Regular"), label,
-                        S(x, 38, width, 16));
-
-    graphics.FillRect(mColours.Panel(), rect);
-    graphics.DrawRect(hovered ? mColours.Text() : mColours.Border(), rect);
-    const char* const text = parameter == kExpressionRetrigger || parameter == kDynamicsRetrigger
-      ? (std::array<const char*, 4>{"Soft", "Hard", "Ignore", "Legato"})[static_cast<std::size_t>(Raw(parameter))]
-      : GetParam(parameter)->GetDisplayText(Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
-                                               iplug::igraphics::EAlign::Near), text,
-                      rect.GetPadded(-8).GetReducedFromRight(16));
-    Text(graphics, "v", x + width - 16, y + height * 0.5f, 11, mColours.Text(),
-         iplug::igraphics::EAlign::Center);
-  }
-
   void OpenDropdown(int parameter, float x, float y, float width, float height)
   {
     const int count = GetParam(parameter)->NDisplayTexts();
@@ -710,94 +654,6 @@ private:
       graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
                                                  iplug::igraphics::EAlign::Near),
                         param->GetDisplayText(item), row.GetPadded(-6.0f));
-    }
-  }
-
-  double ShapeValue(int parameter, double unit) const
-  {
-    const int value = Raw(parameter);
-    const double power = std::pow(4.0, (value - 50.0) / 50.0);
-    if (parameter == kExpressionBlendShape || parameter == kDynamicsBlendShape)
-      return std::pow(unit, power);
-    const double smooth = unit * unit * (3.0 - 2.0 * unit);
-    return std::pow(smooth, power);
-  }
-
-  void ShapeBox(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y, float size,
-                int mode)
-  {
-    const auto rect = S(x, y, size, size);
-    graphics.FillRect(mColours.Panel(), rect);
-    const auto borderColor = HoverOrDrag(parameter) ? mColours.Text() : mColours.Border();
-    graphics.DrawRect(borderColor, rect);
-    Line(graphics, mColours.Grid(), x, mode == 1 ? y : y + size, x + size, mode == 1 ? y + size : y);
-
-    int appliedShape = 0;
-    bool hasAppliedShape = false;
-    const bool expressionAttack = parameter == kExpressionAttackShape;
-    const bool dynamicsAttack = parameter == kDynamicsAttackShape;
-    if (expressionAttack || dynamicsAttack)
-    {
-      const int channel = mDisplayData.lastNoteChannel;
-      if (channel >= 0 && channel < 16)
-      {
-        const std::size_t index = static_cast<std::size_t>(channel);
-        const double velocity = expressionAttack
-          ? mDisplayData.expressionVelocity[index]
-          : mDisplayData.dynamicsVelocity[index];
-        const int baseShape = Raw(parameter);
-        const int velocityShape = Raw(expressionAttack
-          ? kExpressionVelocityToAttackShape
-          : kDynamicsVelocityToAttackShape);
-        RebowOutputParameters spec = RebowGraphOutput(
-          [this](int parameter) { return Raw(parameter); }, expressionAttack,
-          mGetVelocityScaleMode(), mGetVelocityScaleRatio());
-        spec.attackShape = baseShape;
-        spec.velocityToAttackShape = velocityShape;
-        appliedShape = static_cast<int>(std::lround(spec.EffectiveAttackShape(velocity)));
-        hasAppliedShape = appliedShape != baseShape;
-      }
-    }
-
-    for (int point = 0; point < 24; ++point)
-    {
-      const double a = point / 24.0;
-      const double b = (point + 1) / 24.0;
-      const double yA = ShapeValue(parameter, a);
-      const double yB = ShapeValue(parameter, b);
-      const double drawA = mode == 1 ? 1.0 - (1.0 - yA) : 1.0 - yA;
-      const double drawB = mode == 1 ? 1.0 - (1.0 - yB) : 1.0 - yB;
-
-      if (hasAppliedShape)
-      {
-        const double powerA = std::pow(4.0, (appliedShape - 50.0) / 50.0);
-        const double powerB = std::pow(4.0, (appliedShape - 50.0) / 50.0);
-        const double smoothA = a * a * (3.0 - 2.0 * a);
-        const double smoothB = b * b * (3.0 - 2.0 * b);
-        const double appliedA = 1.0 - std::pow(smoothA, powerA);
-        const double appliedB = 1.0 - std::pow(smoothB, powerB);
-        const float left = x + size * static_cast<float>(a);
-        const float right = x + size * static_cast<float>(b);
-        const float top = y + size * std::min(static_cast<float>(drawA),
-                                              static_cast<float>(appliedA));
-        const float bottom = y + size * std::max(static_cast<float>(drawA),
-                                                 static_cast<float>(appliedA));
-        const float topB = y + size * std::min(static_cast<float>(drawB),
-                                                static_cast<float>(appliedB));
-        const float bottomB = y + size * std::max(static_cast<float>(drawB),
-                                                   static_cast<float>(appliedB));
-        if (std::abs(bottom - top) > 0.1f)
-          graphics.FillRect(expressionAttack ? mColours.Expression().WithOpacity(0.55f)
-                                             : mColours.Dynamics().WithOpacity(0.55f),
-                            S(left, top, right - left, std::max(bottom - top,
-                                                                bottomB - topB)));
-        Line(graphics, expressionAttack ? mColours.Expression() : mColours.Dynamics(),
-             left, y + size * static_cast<float>(appliedA),
-             right, y + size * static_cast<float>(appliedB));
-      }
-
-      Line(graphics, mColours.Text(), x + size * static_cast<float>(a), y + size * static_cast<float>(drawA),
-           x + size * static_cast<float>(b), y + size * static_cast<float>(drawB));
     }
   }
 

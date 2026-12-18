@@ -46,7 +46,14 @@ public:
     mVisible = visible;
     if (!visible)
       mDropdownOpen = false;
+    if (mVisibleChanged)
+      mVisibleChanged(mVisible);
     SetDirty(false);
+  }
+
+  void SetVisibleChangedFunc(std::function<void(bool)> func)
+  {
+    mVisibleChanged = std::move(func);
   }
 
   void SetMousePosition(float x, float y)
@@ -222,6 +229,7 @@ private:
   std::function<int()> mGetVelocityScaleRatio;
   std::function<void(int)> mSetVelocityScaleRatio;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
+  std::function<void(bool)> mVisibleChanged;
   bool mVisible = false;
   bool mDropdownOpen = false;
   bool mRatioDragging = false;
