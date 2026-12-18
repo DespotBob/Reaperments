@@ -38,7 +38,8 @@ public:
   RebowGraphControl(const iplug::igraphics::IRECT& bounds,
                     std::function<double()> noteLength,
                     std::function<int()> getVelocityScaleMode,
-                    std::function<int()> getVelocityScaleRatio)
+                    std::function<int()> getVelocityScaleRatio,
+                    const IRebowColours<iplug::igraphics::IColor>& colours)
   : IControl(bounds, {
       kExpressionCC, kExpressionMin, kExpressionMax, kDynamicsCC, kDynamicsMin, kDynamicsMax,
       kExpressionAttackMs, kExpressionDecayMs, kNoteLength, kDynamicsAttackMs, kDynamicsDecayMs,
@@ -53,6 +54,7 @@ public:
   , mNoteLength(std::move(noteLength))
   , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
   , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
+  , mColours(colours)
   {
     SetIgnoreMouse(true);
   }
@@ -68,13 +70,13 @@ public:
     constexpr float width = 800;
     constexpr float height = 200;
     const auto bounds = S(x, y, width, height);
-    graphics.FillRect(Colours::Panel, bounds);
+    graphics.FillRect(mColours.Panel(), bounds);
 
-    Line(graphics, Colours::Grid, x, y, x + width, y);
-    Line(graphics, Colours::Grid, x, y + height * 0.5f, x + width, y + height * 0.5f);
-    Line(graphics, Colours::Grid, x, y + height, x + width, y + height);
-    DrawRange(graphics, kExpressionMin, kExpressionMax, Colours::Expression.WithOpacity(0.25f));
-    DrawRange(graphics, kDynamicsMin, kDynamicsMax, Colours::Dynamics.WithOpacity(0.25f));
+    Line(graphics, mColours.Grid(), x, y, x + width, y);
+    Line(graphics, mColours.Grid(), x, y + height * 0.5f, x + width, y + height * 0.5f);
+    Line(graphics, mColours.Grid(), x, y + height, x + width, y + height);
+    DrawRange(graphics, kExpressionMin, kExpressionMax, mColours.Expression().WithOpacity(0.25f));
+    DrawRange(graphics, kDynamicsMin, kDynamicsMax, mColours.Dynamics().WithOpacity(0.25f));
 
     const double length = mNoteLength();
     const int channel = mDisplayData.lastNoteChannel;
@@ -91,19 +93,19 @@ public:
     const double expressionAttack = expression.EffectiveAttack(expressionVelocity, length) / 1000.0;
     const double dynamicsAttack = dynamics.EffectiveAttack(dynamicsVelocity, length) / 1000.0;
     if (expressionAttack <= length)
-      Line(graphics, Colours::Expression.WithOpacity(0.5f), x + width * static_cast<float>(expressionAttack / length),
+      Line(graphics, mColours.Expression().WithOpacity(0.5f), x + width * static_cast<float>(expressionAttack / length),
            y, x + width * static_cast<float>(expressionAttack / length), y + height);
     if (dynamicsAttack <= length)
-      Line(graphics, Colours::Dynamics.WithOpacity(0.5f), x + width * static_cast<float>(dynamicsAttack / length),
+      Line(graphics, mColours.Dynamics().WithOpacity(0.5f), x + width * static_cast<float>(dynamicsAttack / length),
            y, x + width * static_cast<float>(dynamicsAttack / length), y + height);
 
     for (int segment = 0; segment < 256; ++segment)
     {
       const double t0 = length * segment / 256.0;
       const double t1 = length * (segment + 1) / 256.0;
-      DrawEnvelopeSegment(graphics, Colours::Expression, expression, expressionVelocity,
+      DrawEnvelopeSegment(graphics, mColours.Expression(), expression, expressionVelocity,
                           expressionBlend, expressionBlendValue, length, t0, t1);
-      DrawEnvelopeSegment(graphics, Colours::Dynamics, dynamics, dynamicsVelocity,
+      DrawEnvelopeSegment(graphics, mColours.Dynamics(), dynamics, dynamicsVelocity,
                           dynamicsBlend, dynamicsBlendValue, length, t0, t1);
     }
 
@@ -115,7 +117,7 @@ public:
           mDisplayData.expressionAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
         const float expressionY = y + height * (1.0f -
           std::clamp(mDisplayData.expression[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(Colours::Text, TX(dotX), TY(expressionY),
+        graphics.FillCircle(mColours.Text(), TX(dotX), TY(expressionY),
                             std::max(2.0f, 3.0f * mFontScale));
       }
       if (mDisplayData.dynamicsActive[static_cast<std::size_t>(channel)])
@@ -124,26 +126,26 @@ public:
           mDisplayData.dynamicsAge[static_cast<std::size_t>(channel)] / static_cast<float>(length), 0.0f, 1.0f);
         const float dynamicsY = y + height * (1.0f -
           std::clamp(mDisplayData.dynamics[static_cast<std::size_t>(channel)] / 127.0f, 0.0f, 1.0f));
-        graphics.FillCircle(Colours::Text, TX(dotX), TY(dynamicsY),
+        graphics.FillCircle(mColours.Text(), TX(dotX), TY(dynamicsY),
                             std::max(2.0f, 3.0f * mFontScale));
       }
     }
 
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, mColours.Muted(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "127",
                       S(5, y - 5, 28, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, mColours.Muted(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "64",
                       S(14, y + height * 0.5f - 5, 19, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, mColours.Muted(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), "0",
                       S(22, y + height - 10, 11, 12));
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, mColours.Muted(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Near), "0.00 s",
                       S(x, y + height + 7, 100, 12));
     char endLabel[32];
     std::snprintf(endLabel, sizeof(endLabel), "%.2f s", length);
-    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, Colours::Muted, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(10 * mFontScale, mColours.Muted(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Far), endLabel,
                       S(x + width - 100, y + height + 7, 100, 12));
   }
@@ -225,6 +227,7 @@ private:
   std::function<double()> mNoteLength;
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
+  const IRebowColours<iplug::igraphics::IColor>& mColours;
   float mScaleX = 1.0f;
   float mScaleY = 1.0f;
   float mFontScale = 1.0f;

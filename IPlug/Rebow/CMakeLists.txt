@@ -54,6 +54,7 @@ if(REBOW_BUILD_PLUGIN)
       RebowBehaviourControl.h
       RebowGraphControl.h
       RebowResolutionControl.h
+      RebowVelocityBarControl.h
       RebowUIControl.h
       config.h
     FORMATS VST3

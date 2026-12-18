@@ -12,6 +12,7 @@
 #include "RebowGraphControl.h"
 #include "RebowResolutionControl.h"
 #include "RebowUIControl.h"
+#include "RebowVelocityBarControl.h"
 
 namespace
 {
@@ -109,6 +110,14 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         resolution->SetTargetAndDrawRECTs(RebowResolutionControl::BoundsFor(bounds));
       if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
         behaviour->SetTargetAndDrawRECTs(RebowBehaviourControl::BoundsFor(bounds));
+      if (auto* expressionTime = graphics->GetControlWithTag(kCtrlTagRebowExpressionTimeBar))
+        expressionTime->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 338, 56, 22));
+      if (auto* expressionShape = graphics->GetControlWithTag(kCtrlTagRebowExpressionShapeBar))
+        expressionShape->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 410, 56, 22));
+      if (auto* dynamicsTime = graphics->GetControlWithTag(kCtrlTagRebowDynamicsTimeBar))
+        dynamicsTime->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 338, 86, 22));
+      if (auto* dynamicsShape = graphics->GetControlWithTag(kCtrlTagRebowDynamicsShapeBar))
+        dynamicsShape->SetTargetAndDrawRECTs(RebowVelocityBarControl::BoundsFor(bounds, 410, 86, 22));
       if (auto* title = graphics->GetControlWithTag(kCtrlTagRebowTitle))
         title->SetTargetAndDrawRECTs(bounds);
       return;
@@ -137,7 +146,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
     // control's dropdown menus and behaviour page then stay on top of the graph.
     graphics->AttachControl(new RebowGraphControl(RebowGraphControl::BoundsFor(bounds), noteLength,
                                                   [this]() { return mVelocityScaleMode; },
-                                                  [this]() { return mVelocityScaleRatio; }),
+                                                  [this]() { return mVelocityScaleRatio; },
+                                                  mColours),
                             kCtrlTagRebowGraph);
     // Attached before the UI control so the slider draws underneath it; the behaviour
     // page then covers it, and the UI control keeps handling all input in its area.
@@ -148,16 +158,38 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       [this]() { return mVelocityScaleMode; },
       [this](int mode) { mVelocityScaleMode = mode; },
       [this]() { return mVelocityScaleRatio; },
-      [this](int ratio) { mVelocityScaleRatio = ratio; });
+      [this](int ratio) { mVelocityScaleRatio = ratio; },
+      mColours);
     graphics->AttachControl(behaviour, kCtrlTagRebowBehaviour);
+    auto* expressionTimeBar = new RebowVelocityBarControl(
+      RebowVelocityBarControl::BoundsFor(bounds, 338, 56, 22),
+      kExpressionVelocityToAttackTime, 22, 0, mColours, true);
+    graphics->AttachControl(expressionTimeBar, kCtrlTagRebowExpressionTimeBar);
+    auto* expressionShapeBar = new RebowVelocityBarControl(
+      RebowVelocityBarControl::BoundsFor(bounds, 410, 56, 22),
+      kExpressionVelocityToAttackShape, 22, 50, mColours, true);
+    graphics->AttachControl(expressionShapeBar, kCtrlTagRebowExpressionShapeBar);
+    auto* dynamicsTimeBar = new RebowVelocityBarControl(
+      RebowVelocityBarControl::BoundsFor(bounds, 338, 86, 22),
+      kDynamicsVelocityToAttackTime, 22, 0, mColours, false);
+    graphics->AttachControl(dynamicsTimeBar, kCtrlTagRebowDynamicsTimeBar);
+    auto* dynamicsShapeBar = new RebowVelocityBarControl(
+      RebowVelocityBarControl::BoundsFor(bounds, 410, 86, 22),
+      kDynamicsVelocityToAttackShape, 22, 50, mColours, false);
+    graphics->AttachControl(dynamicsShapeBar, kCtrlTagRebowDynamicsShapeBar);
     auto* ui = new RebowUIControl(bounds, noteLength,
                                   [this]() { return mVelocityScaleMode; },
-                                  [this]() { return mVelocityScaleRatio; });
+                                  [this]() { return mVelocityScaleRatio; },
+                                  mColours);
     ui->SetBehaviourControl(behaviour);
     resolution->SetHoverFunc([ui]() { return ui->IsResolutionSliderHovered(); });
+    expressionTimeBar->SetHoverFunc([ui]() { return ui->IsParameterHovered(kExpressionVelocityToAttackTime); });
+    expressionShapeBar->SetHoverFunc([ui]() { return ui->IsParameterHovered(kExpressionVelocityToAttackShape); });
+    dynamicsTimeBar->SetHoverFunc([ui]() { return ui->IsParameterHovered(kDynamicsVelocityToAttackTime); });
+    dynamicsShapeBar->SetHoverFunc([ui]() { return ui->IsParameterHovered(kDynamicsVelocityToAttackShape); });
     graphics->AttachControl(ui, kCtrlTagRebowUI);
     // Attached last so the title draws above the other controls.
-    graphics->AttachControl(new RebowTitleControl(bounds), kCtrlTagRebowTitle);
+    graphics->AttachControl(new RebowTitleControl(bounds, mColours), kCtrlTagRebowTitle);
   };
 #endif
 }

@@ -68,7 +68,11 @@ enum ERebowControlTags
   kCtrlTagRebowTitle,
   kCtrlTagRebowGraph,
   kCtrlTagRebowResolution,
-  kCtrlTagRebowBehaviour
+  kCtrlTagRebowBehaviour,
+  kCtrlTagRebowExpressionTimeBar,
+  kCtrlTagRebowExpressionShapeBar,
+  kCtrlTagRebowDynamicsTimeBar,
+  kCtrlTagRebowDynamicsShapeBar
 };
 
 class RebowPlugin final : public iplug::Plugin

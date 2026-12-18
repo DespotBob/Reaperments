@@ -22,12 +22,14 @@ public:
                         std::function<int()> getVelocityScaleMode,
                         std::function<void(int)> setVelocityScaleMode,
                         std::function<int()> getVelocityScaleRatio,
-                        std::function<void(int)> setVelocityScaleRatio)
+                        std::function<void(int)> setVelocityScaleRatio,
+                        const IRebowColours<iplug::igraphics::IColor>& colours)
   : IControl(bounds)
   , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
   , mSetVelocityScaleMode(std::move(setVelocityScaleMode))
   , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
   , mSetVelocityScaleRatio(std::move(setVelocityScaleRatio))
+  , mColours(colours)
   {
     SetIgnoreMouse(true);
   }
@@ -125,7 +127,7 @@ public:
     if (!mVisible)
       return;
 
-    graphics.FillRect(Colours::Background, mRECT);
+    graphics.FillRect(mColours.Background(), mRECT);
     DrawPage(graphics);
   }
 
@@ -167,9 +169,9 @@ private:
 
   void DrawPage(iplug::igraphics::IGraphics& graphics)
   {
-    Text(graphics, "BEHAVIOUR", 12, 62, 14, Colours::Text,
+    Text(graphics, "BEHAVIOUR", 12, 62, 14, mColours.Text(),
          iplug::igraphics::EAlign::Near, true);
-    Text(graphics, "Velocity Scaling", 12, 166, 11, Colours::MutedDark,
+    Text(graphics, "Velocity Scaling", 12, 166, 11, mColours.MutedDark(),
          iplug::igraphics::EAlign::Near, true);
 
     static constexpr std::array<const char*, 3> modeNames{"Factor", "Log", "Exp"};
@@ -177,12 +179,12 @@ private:
     const int ratio = mGetVelocityScaleRatio();
 
     const auto modeRect = S(250, 150, 180, 30);
-    graphics.FillRect(Colours::Panel, modeRect);
-    graphics.DrawRect(Hit(modeRect, mLastX, mLastY) ? Colours::Text : Colours::Border, modeRect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+    graphics.FillRect(mColours.Panel(), modeRect);
+    graphics.DrawRect(Hit(modeRect, mLastX, mLastY) ? mColours.Text() : mColours.Border(), modeRect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Near),
                       modeNames[mode], modeRect.GetPadded(-8));
-    Text(graphics, "Scaling", 250, 138, 10, Colours::Muted,
+    Text(graphics, "Scaling", 250, 138, 10, mColours.Muted(),
          iplug::igraphics::EAlign::Near, true);
 
     if (mDropdownOpen)
@@ -191,9 +193,9 @@ private:
       {
         const auto row = S(250, 180 + item * 30, 180, 30);
         if (item == mode || Hit(row, mLastX, mLastY))
-          graphics.FillRect(Colours::Grid, row);
-        graphics.DrawRect(Colours::Border, row);
-        graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+          graphics.FillRect(mColours.Grid(), row);
+        graphics.DrawRect(mColours.Border(), row);
+        graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
                                                    iplug::igraphics::EAlign::Near),
                           modeNames[item], row.GetPadded(-8));
       }
@@ -201,17 +203,17 @@ private:
 
     const auto ratioRect = S(450, 150, 300, 30);
     const float fraction = std::clamp(ratio / 400.0f, 0.0f, 1.0f);
-    graphics.FillRect(Colours::Panel, ratioRect);
-    graphics.FillRect(Colours::Expression.WithOpacity(0.35f),
+    graphics.FillRect(mColours.Panel(), ratioRect);
+    graphics.FillRect(mColours.Expression().WithOpacity(0.35f),
                       S(450, 150, 300 * fraction, 30));
-    graphics.FillRect(Colours::Expression,
+    graphics.FillRect(mColours.Expression(),
                       S(450 + 300 * fraction - 2, 150, 4, 30));
-    graphics.DrawRect(Hit(ratioRect, mLastX, mLastY) ? Colours::Text : Colours::Border, ratioRect);
+    graphics.DrawRect(Hit(ratioRect, mLastX, mLastY) ? mColours.Text() : mColours.Border(), ratioRect);
     char ratioText[32];
     std::snprintf(ratioText, sizeof(ratioText), "Ratio %d%%", ratio);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"),
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular"),
                       ratioText, ratioRect);
-    Text(graphics, "Ratio", 450, 138, 10, Colours::Muted,
+    Text(graphics, "Ratio", 450, 138, 10, mColours.Muted(),
          iplug::igraphics::EAlign::Near, true);
   }
 
@@ -219,6 +221,7 @@ private:
   std::function<void(int)> mSetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
   std::function<void(int)> mSetVelocityScaleRatio;
+  const IRebowColours<iplug::igraphics::IColor>& mColours;
   bool mVisible = false;
   bool mDropdownOpen = false;
   bool mRatioDragging = false;

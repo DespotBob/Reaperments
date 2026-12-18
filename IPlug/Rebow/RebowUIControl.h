@@ -12,6 +12,7 @@
 #include "RebowColors.h"
 #include "RebowPlugin.h"
 #include "RebowBehaviourControl.h"
+#include "RebowVelocityBarControl.h"
 
 #if IPLUG_EDITOR
 /** Builds the output-curve spec for one of the two outputs. Shared by the graph preview
@@ -44,7 +45,8 @@ public:
   RebowUIControl(const iplug::igraphics::IRECT& bounds,
                  std::function<double()> noteLength,
                  std::function<int()> getVelocityScaleMode,
-                 std::function<int()> getVelocityScaleRatio)
+                 std::function<int()> getVelocityScaleRatio,
+                 const IRebowColours<iplug::igraphics::IColor>& colours)
   : IControl(bounds, {
       kExpressionCC, kExpressionMin, kExpressionMax, kDynamicsCC, kDynamicsMin, kDynamicsMax,
       kExpressionAttackMs, kExpressionDecayMs, kNoteLength, kDynamicsAttackMs, kDynamicsDecayMs,
@@ -59,6 +61,7 @@ public:
   , mNoteLength(std::move(noteLength))
    , mGetVelocityScaleMode(std::move(getVelocityScaleMode))
    , mGetVelocityScaleRatio(std::move(getVelocityScaleRatio))
+   , mColours(colours)
   {
   }
 
@@ -84,48 +87,48 @@ public:
     Header(graphics, 4, 338, 106, "");
     Header(graphics, 5, 450, 84, "-");
 
-    ToggleButton(graphics, kExpressionMute, "M", Colours::Expression);
-    ToggleButton(graphics, kExpressionSolo, "S", Colours::Expression);
-    Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, Colours::Expression,
+    ToggleButton(graphics, kExpressionMute, "M", mColours.Expression());
+    ToggleButton(graphics, kExpressionSolo, "S", mColours.Expression());
+    Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, mColours.Expression(),
          iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kExpressionCC, 156, 56, Colours::Expression);
-    ValueBox(graphics, kExpressionMin, 218, 56, Colours::Expression);
-    ValueBox(graphics, kExpressionMax, 280, 56, Colours::Expression);
-    VelocityBar(graphics, kExpressionVelocityToAttackTime, 338, 56, 22, 0, Colours::Expression);
-    ValueBox(graphics, kExpressionAttackMs, 350, 56, Colours::Expression);
-    VelocityBar(graphics, kExpressionVelocityToAttackShape, 410, 56, 22, 50, Colours::Expression);
+    ValueBox(graphics, kExpressionCC, 156, 56, mColours.Expression());
+    ValueBox(graphics, kExpressionMin, 218, 56, mColours.Expression());
+    ValueBox(graphics, kExpressionMax, 280, 56, mColours.Expression());
+    // Drawn by RebowVelocityBarControl.
+    ValueBox(graphics, kExpressionAttackMs, 350, 56, mColours.Expression());
+    // Drawn by RebowVelocityBarControl.
     ShapeBox(graphics, kExpressionAttackShape, 422, 56, 22, 0);
-    ValueBox(graphics, kExpressionDecayMs, 450, 56, Colours::Expression);
+    ValueBox(graphics, kExpressionDecayMs, 450, 56, mColours.Expression());
     ShapeBox(graphics, kExpressionDecayShape, 512, 56, 22, 1);
-    ToggleButton(graphics, kDynamicsMute, "M", Colours::Dynamics);
-    ToggleButton(graphics, kDynamicsSolo, "S", Colours::Dynamics);
-    Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, Colours::Dynamics,
+    ToggleButton(graphics, kDynamicsMute, "M", mColours.Dynamics());
+    ToggleButton(graphics, kDynamicsSolo, "S", mColours.Dynamics());
+    Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, mColours.Dynamics(),
          iplug::igraphics::EAlign::Near, true);
-    ValueBox(graphics, kDynamicsCC, 156, 86, Colours::Dynamics);
-    ValueBox(graphics, kDynamicsMin, 218, 86, Colours::Dynamics);
-    ValueBox(graphics, kDynamicsMax, 280, 86, Colours::Dynamics);
-    VelocityBar(graphics, kDynamicsVelocityToAttackTime, 338, 86, 22, 0, Colours::Dynamics);
-    ValueBox(graphics, kDynamicsAttackMs, 350, 86, Colours::Dynamics);
-    VelocityBar(graphics, kDynamicsVelocityToAttackShape, 410, 86, 22, 50, Colours::Dynamics);
+    ValueBox(graphics, kDynamicsCC, 156, 86, mColours.Dynamics());
+    ValueBox(graphics, kDynamicsMin, 218, 86, mColours.Dynamics());
+    ValueBox(graphics, kDynamicsMax, 280, 86, mColours.Dynamics());
+    // Drawn by RebowVelocityBarControl.
+    ValueBox(graphics, kDynamicsAttackMs, 350, 86, mColours.Dynamics());
+    // Drawn by RebowVelocityBarControl.
     ShapeBox(graphics, kDynamicsAttackShape, 422, 86, 22, 0);
-    ValueBox(graphics, kDynamicsDecayMs, 450, 86, Colours::Dynamics);
+    ValueBox(graphics, kDynamicsDecayMs, 450, 86, mColours.Dynamics());
     ShapeBox(graphics, kDynamicsDecayShape, 512, 86, 22, 1);
     Text(graphics, "Drag a value left/right to change it. Double-click a value", 12, 114, 9,
-         Colours::Muted, iplug::igraphics::EAlign::Near);
+         mColours.Muted(), iplug::igraphics::EAlign::Near);
     Text(graphics, "to reset it, or a column header to reset the column.", 12, 126, 9,
-         Colours::Muted, iplug::igraphics::EAlign::Near);
+         mColours.Muted(), iplug::igraphics::EAlign::Near);
 
     MenuBox(graphics, kExpressionRetrigger, 646, 56, 120, 22, "", false);
-    ValueBox(graphics, kExpressionBlendTimeMs, 772, 56, Colours::Text);
+    ValueBox(graphics, kExpressionBlendTimeMs, 772, 56, mColours.Text());
     ShapeBox(graphics, kExpressionBlendShape, 834, 56, 22, 2);
 
     MenuBox(graphics, kDynamicsRetrigger, 646, 86, 120, 22, "", false);
-    ValueBox(graphics, kDynamicsBlendTimeMs, 772, 86, Colours::Text);
+    ValueBox(graphics, kDynamicsBlendTimeMs, 772, 86, mColours.Text());
     ShapeBox(graphics, kDynamicsBlendShape, 834, 86, 22, 2);
 
-    Text(graphics, "Blend", 784, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Shape", 829, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Take-Over", 690, 46, 11, Colours::Muted, iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Blend", 784, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Shape", 829, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
+    Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
 
     DrawTooltip(graphics);
     MenuBox(graphics, kNoteLength, 720, 376, 120, 22, "NOTE LENGTH", true);
@@ -348,6 +351,8 @@ public:
   static constexpr float kDesignWidth = 860.0f;
   static constexpr float kDesignHeight = 410.0f;
 
+  bool IsParameterHovered(int parameter) const { return HoverOrDrag(parameter); }
+
   /** True when the mouse is over the resolution slider or dragging it. RebowResolutionControl
    *  draws itself underneath this control and uses this for its hover highlight. */
   bool IsResolutionSliderHovered() const { return HoverOrDrag(kResolutionHz); }
@@ -440,14 +445,14 @@ private:
                 const iplug::igraphics::IColor& color)
   {
     const auto rect = S(x, y, 56, 22);
-    graphics.FillRect(Colours::Panel, rect);
+    graphics.FillRect(mColours.Panel(), rect);
     graphics.DrawRect(HoverOrDrag(parameter) ? color : color.WithOpacity(0.45f), rect, nullptr, std::max(1.0f, mFontScale));
     char text[32];
     if (IsTime(parameter))
       std::snprintf(text, sizeof(text), "%d ms", std::min(Raw(parameter), MaximumTime(parameter)));
     else
       std::snprintf(text, sizeof(text), "%d", Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular"), text, rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular"), text, rect);
   }
 
   void ToggleButton(iplug::igraphics::IGraphics& graphics, int parameter, const char* label,
@@ -455,9 +460,9 @@ private:
   {
     const auto rect = ParameterRect(parameter);
     const bool enabled = Raw(parameter) != 0;
-    graphics.FillRect(enabled ? color : Colours::Panel, rect);
-    graphics.DrawRect(HoverOrDrag(parameter) || enabled ? color : Colours::Border, rect);
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, enabled ? Colours::Panel : Colours::Text,
+    graphics.FillRect(enabled ? color : mColours.Panel(), rect);
+    graphics.DrawRect(HoverOrDrag(parameter) || enabled ? color : mColours.Border(), rect);
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, enabled ? mColours.Panel() : mColours.Text(),
                                                "Roboto-Regular"), label, rect);
   }
 
@@ -465,10 +470,10 @@ private:
   {
     const auto rect = S(760, 8, 88, 24);
     const bool visible = mBehaviourControl && mBehaviourControl->IsVisible();
-    graphics.FillRect(visible ? Colours::Expression : Colours::Panel, rect);
-    graphics.DrawRect(Hit(rect, mLastX, mLastY) || visible ? Colours::Text : Colours::Border, rect);
+    graphics.FillRect(visible ? mColours.Expression() : mColours.Panel(), rect);
+    graphics.DrawRect(Hit(rect, mLastX, mLastY) || visible ? mColours.Text() : mColours.Border(), rect);
     graphics.DrawText(iplug::igraphics::IText(11 * mFontScale,
-                                               visible ? Colours::Panel : Colours::Text,
+                                               visible ? mColours.Panel() : mColours.Text(),
                                                "Roboto-Regular"),
                       "Behaviour", rect);
   }
@@ -476,7 +481,7 @@ private:
   void Header(iplug::igraphics::IGraphics& graphics, int column, float x, float width, const char* label)
   {
     const auto rect = S(x, 38, width, 16);
-    const auto color = Hit(rect, mLastX, mLastY) ? Colours::Text : Colours::MutedDark;
+    const auto color = Hit(rect, mLastX, mLastY) ? mColours.Text() : mColours.MutedDark();
     if (*label == '\0' || label[0] == '-')
     {
       const float center = x + width * 0.5f;
@@ -607,12 +612,12 @@ private:
   {
     const auto rect = TooltipRect();
     std::string text;
-    iplug::igraphics::IColor color = Colours::MutedDark;
+    iplug::igraphics::IColor color = mColours.MutedDark();
 
     if (mTooltipMode == 0)
     {
       text = HoverDescription();
-      color = Colours::Text;
+      color = mColours.Text();
     }
     else if (mTooltipMode == 1)
     {
@@ -628,7 +633,7 @@ private:
       }
       else
         text = "Parameter name";
-      color = Colours::Text;
+      color = mColours.Text();
     }
     else
     {
@@ -646,22 +651,22 @@ private:
     const auto rect = S(x, y, width, height);
     const bool hovered = Hit(rect, mLastX, mLastY);
     if (labelLeft)
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular",
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.MutedDark(), "Roboto-Regular",
                                                   iplug::igraphics::EAlign::Far), label,
                         S(x - 130, y, 122, height));
     else
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::MutedDark, "Roboto-Regular"), label,
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.MutedDark(), "Roboto-Regular"), label,
                         S(x, 38, width, 16));
 
-    graphics.FillRect(Colours::Panel, rect);
-    graphics.DrawRect(hovered ? Colours::Text : Colours::Border, rect);
+    graphics.FillRect(mColours.Panel(), rect);
+    graphics.DrawRect(hovered ? mColours.Text() : mColours.Border(), rect);
     const char* const text = parameter == kExpressionRetrigger || parameter == kDynamicsRetrigger
       ? (std::array<const char*, 4>{"Soft", "Hard", "Ignore", "Legato"})[static_cast<std::size_t>(Raw(parameter))]
       : GetParam(parameter)->GetDisplayText(Raw(parameter));
-    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
                                                iplug::igraphics::EAlign::Near), text,
                       rect.GetPadded(-8).GetReducedFromRight(16));
-    Text(graphics, "v", x + width - 16, y + height * 0.5f, 11, Colours::Text,
+    Text(graphics, "v", x + width - 16, y + height * 0.5f, 11, mColours.Text(),
          iplug::igraphics::EAlign::Center);
   }
 
@@ -694,15 +699,15 @@ private:
     const int selected = Raw(mDropdownParam);
     const auto menuBounds = S(mDropdownX, mDropdownY, mDropdownWidth,
                               mDropdownRowHeight * param->NDisplayTexts());
-    graphics.FillRect(Colours::Panel, menuBounds);
-    graphics.DrawRect(Colours::Border, menuBounds);
+    graphics.FillRect(mColours.Panel(), menuBounds);
+    graphics.DrawRect(mColours.Border(), menuBounds);
 
     for (int item = 0; item < param->NDisplayTexts(); ++item)
     {
       const auto row = DropdownItemRect(item).GetPadded(-1.0f);
       if (item == selected || Hit(DropdownItemRect(item), mLastX, mLastY))
-        graphics.FillRect(Colours::Grid, row);
-      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, Colours::Text, "Roboto-Regular",
+        graphics.FillRect(mColours.Grid(), row);
+      graphics.DrawText(iplug::igraphics::IText(11 * mFontScale, mColours.Text(), "Roboto-Regular",
                                                  iplug::igraphics::EAlign::Near),
                         param->GetDisplayText(item), row.GetPadded(-6.0f));
     }
@@ -722,10 +727,10 @@ private:
                 int mode)
   {
     const auto rect = S(x, y, size, size);
-    graphics.FillRect(Colours::Panel, rect);
-    const auto borderColor = HoverOrDrag(parameter) ? Colours::Text : Colours::Border;
+    graphics.FillRect(mColours.Panel(), rect);
+    const auto borderColor = HoverOrDrag(parameter) ? mColours.Text() : mColours.Border();
     graphics.DrawRect(borderColor, rect);
-    Line(graphics, Colours::Grid, x, mode == 1 ? y : y + size, x + size, mode == 1 ? y + size : y);
+    Line(graphics, mColours.Grid(), x, mode == 1 ? y : y + size, x + size, mode == 1 ? y + size : y);
 
     int appliedShape = 0;
     bool hasAppliedShape = false;
@@ -782,38 +787,18 @@ private:
         const float bottomB = y + size * std::max(static_cast<float>(drawB),
                                                    static_cast<float>(appliedB));
         if (std::abs(bottom - top) > 0.1f)
-          graphics.FillRect(expressionAttack ? Colours::Expression.WithOpacity(0.55f)
-                                             : Colours::Dynamics.WithOpacity(0.55f),
+          graphics.FillRect(expressionAttack ? mColours.Expression().WithOpacity(0.55f)
+                                             : mColours.Dynamics().WithOpacity(0.55f),
                             S(left, top, right - left, std::max(bottom - top,
                                                                 bottomB - topB)));
-        Line(graphics, expressionAttack ? Colours::Expression : Colours::Dynamics,
+        Line(graphics, expressionAttack ? mColours.Expression() : mColours.Dynamics(),
              left, y + size * static_cast<float>(appliedA),
              right, y + size * static_cast<float>(appliedB));
       }
 
-      Line(graphics, Colours::Text, x + size * static_cast<float>(a), y + size * static_cast<float>(drawA),
+      Line(graphics, mColours.Text(), x + size * static_cast<float>(a), y + size * static_cast<float>(drawA),
            x + size * static_cast<float>(b), y + size * static_cast<float>(drawB));
     }
-  }
-
-  void VelocityBar(iplug::igraphics::IGraphics& graphics, int parameter, float x, float y, float height,
-                   int neutral, const iplug::igraphics::IColor& color)
-  {
-    const int value = Raw(parameter);
-    if (value == neutral)
-    {
-      Line(graphics, Colours::Muted, x + 3, y, x + 3, y + height);
-      return;
-    }
-
-    const auto rect = S(x, y, 6, height);
-    graphics.FillRect(Colours::Panel, rect);
-    const float valueY = y + height * (1.0f - value / 100.0f);
-    const float neutralY = y + height * (1.0f - neutral / 100.0f);
-    graphics.FillRect(color, S(x, std::min(valueY, neutralY), 6, std::abs(valueY - neutralY)));
-    if (neutral > 0)
-      Line(graphics, Colours::Text.WithOpacity(0.5f), x - 1, neutralY, x + 7, neutralY);
-    graphics.DrawRect(HoverOrDrag(parameter) ? Colours::Text : color.WithOpacity(0.6f), rect);
   }
 
   bool HoverOrDrag(int parameter) const
@@ -987,6 +972,7 @@ private:
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
   RebowBehaviourControl* mBehaviourControl = nullptr;
+  const IRebowColours<iplug::igraphics::IColor>& mColours;
   RebowDisplayData mDisplayData;
 };
 
@@ -996,8 +982,10 @@ private:
 class RebowTitleControl final : public iplug::igraphics::IControl
 {
 public:
-  explicit RebowTitleControl(const iplug::igraphics::IRECT& bounds)
+  RebowTitleControl(const iplug::igraphics::IRECT& bounds,
+                    const IRebowColours<iplug::igraphics::IColor>& colours)
   : IControl(bounds)
+  , mColours(colours)
   {
     SetIgnoreMouse(true);
   }
@@ -1012,12 +1000,15 @@ public:
     const float lineHeight = (kFontSize + 4.0f) * fontScale;
     const float top = mRECT.T + 10.0f * scaleY - lineHeight * 0.5f;
 
-    graphics.DrawText(iplug::igraphics::IText(kFontSize * fontScale, Colours::Text, "Roboto-Regular",
+    graphics.DrawText(iplug::igraphics::IText(kFontSize * fontScale, mColours.Text(), "Roboto-Regular",
                                               iplug::igraphics::EAlign::Near,
                                               iplug::igraphics::EVAlign::Middle)
                         .WithFont("Roboto-Regular"),
                       "RE-BOW SHAPE",
                       {mRECT.L + 12.0f * scaleX, top, mRECT.R, top + lineHeight});
   }
+
+private:
+  const IRebowColours<iplug::igraphics::IColor>& mColours;
 };
 #endif
