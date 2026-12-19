@@ -60,7 +60,7 @@ public:
 
   void RestoreState()
   {
-    SetVisible(true);
+    SetVisible(mVisible);
   }
 
   void SetVisible(bool visible)

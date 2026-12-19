@@ -222,6 +222,13 @@ void TestShapeBoxControl()
 void TestBehaviourControlVisibilityAndMouse()
 {
   static RebowTestColours colours;
+  Check(RebowVelocityScaleRatioControl::FractionFor(0) == 0.0f,
+        "velocity ratio 0% maps to the left edge");
+  Check(std::abs(RebowVelocityScaleRatioControl::FractionFor(100) - 0.5f) < 1e-6,
+        "velocity ratio 100% maps to the neutral midpoint");
+  Check(RebowVelocityScaleRatioControl::FractionFor(400) == 1.0f,
+        "velocity ratio 400% maps to the right edge");
+
   int mode = 0;
   int ratio = 100;
   RebowBehaviourContainer control(
@@ -252,7 +259,11 @@ void TestBehaviourControlVisibilityAndMouse()
   control.SetVisible(false);
   Check(!control.IsVisible(), "behaviour control can be latched hidden");
   control.RestoreState();
-  Check(!control.IsVisible(), "behaviour RestoreState restores hidden default");
+  Check(!control.IsVisible(), "behaviour RestoreState preserves hidden state");
+
+  control.SetVisible(true);
+  control.RestoreState();
+  Check(control.IsVisible(), "behaviour RestoreState preserves active state");
 }
 
 void TestExpressionContainerVisibilityAndResize()
@@ -273,7 +284,11 @@ void TestExpressionContainerVisibilityAndResize()
   control.SetVisible(false);
   Check(!control.IsVisible(), "expression container hides as a page");
   control.RestoreState();
-  Check(control.IsVisible(), "expression RestoreState restores visible default");
+  Check(!control.IsVisible(), "expression RestoreState preserves hidden state");
+
+  control.SetVisible(true);
+  control.RestoreState();
+  Check(control.IsVisible(), "expression RestoreState preserves visible state");
 }
 
 void TestDropdownResizeGeometry()

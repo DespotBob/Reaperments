@@ -120,10 +120,7 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
       {
         if (auto* typed = dynamic_cast<RebowBehaviourContainer*>(behaviour))
-        {
           typed->SetTargetAndDrawRECTs(RebowBehaviourContainer::BoundsFor(bounds));
-          typed->RestoreState();
-        }
       }
       if (auto* behaviourTab = graphics->GetControlWithTag(kCtrlTagRebowBehaviourTab))
       {
@@ -142,13 +139,6 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       {
         expressionParameters->SetTargetAndDrawRECTs(
           RebowExpressionCurveParametersContainer::BoundsFor(bounds));
-        if (auto* typed = dynamic_cast<RebowExpressionCurveParametersContainer*>(expressionParameters))
-          typed->RestoreState();
-        if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
-        {
-          if (auto* typed = dynamic_cast<RebowBehaviourContainer*>(behaviour))
-            typed->RestoreState();
-        }
       }
       if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowMenuNoteLength))
         control->SetTargetAndDrawRECTs(Rebow::Controls::RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22));
@@ -203,7 +193,7 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         ui->OpenDropdown(parameter, anchor);
       });
     graphics->AttachControl(expressionParameters, kCtrlTagRebowExpressionCurveParameters);
-    expressionParameters->RestoreState();
+    expressionParameters->SetVisible(true);
     auto* behaviour = new RebowBehaviourContainer(
       RebowBehaviourContainer::BoundsFor(bounds),
       [this]() { return mVelocityScaleMode; },
@@ -212,7 +202,7 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       [this](int ratio) { mVelocityScaleRatio = ratio; },
       mColours);
     graphics->AttachControl(behaviour, kCtrlTagRebowBehaviour);
-    behaviour->RestoreState();
+    behaviour->SetVisible(false);
     behaviour->SetVisibleChangedFunc([expressionParameters](bool behaviourVisible) {
       if (behaviourVisible)
         expressionParameters->Hide(true);

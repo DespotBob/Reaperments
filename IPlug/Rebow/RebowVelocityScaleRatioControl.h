@@ -26,6 +26,16 @@ public:
   static constexpr float kDesignWidth = 300.0f;
   static constexpr float kDesignHeight = 30.0f;
   static constexpr int kMaxRatio = 400;
+  static constexpr int kNeutralRatio = 100;
+
+  static float FractionFor(int ratio)
+  {
+    ratio = std::clamp(ratio, 0, kMaxRatio);
+    if (ratio <= kNeutralRatio)
+      return ratio / static_cast<float>(kNeutralRatio) * 0.5f;
+    return 0.5f + (ratio - kNeutralRatio) /
+                   static_cast<float>(kMaxRatio - kNeutralRatio) * 0.5f;
+  }
 
   RebowVelocityScaleRatioControl(const iplug::igraphics::IRECT& bounds,
                                  std::function<int()> getRatio,
@@ -49,7 +59,7 @@ public:
 
     const int ratio = mGetRatio();
     const auto barRect = S(kDesignX, kDesignY, kDesignWidth, kDesignHeight);
-    const float fraction = std::clamp(ratio / static_cast<float>(kMaxRatio), 0.0f, 1.0f);
+    const float fraction = FractionFor(ratio);
     graphics.FillRect(mColours.Panel(), barRect);
     graphics.FillRect(mColours.Expression().WithOpacity(0.35f),
                       S(kDesignX, kDesignY, kDesignWidth * fraction, kDesignHeight));
@@ -113,9 +123,17 @@ private:
 
   int RatioFor(float x) const
   {
-    return std::clamp(static_cast<int>(std::lround((x - mOffsetX - kDesignX * mScaleX) *
-                                                   kMaxRatio / (kDesignWidth * mScaleX))),
-                      0, kMaxRatio);
+    const float fraction = std::clamp(
+      (x - mOffsetX - kDesignX * mScaleX) / (kDesignWidth * mScaleX),
+      0.0f, 1.0f);
+    if (fraction <= 0.5f)
+      return std::clamp(static_cast<int>(std::lround(fraction * kNeutralRatio * 2.0f)),
+                        0, kMaxRatio);
+    return std::clamp(
+      static_cast<int>(std::lround(kNeutralRatio +
+                                   (fraction - 0.5f) * 2.0f *
+                                     (kMaxRatio - kNeutralRatio))),
+      0, kMaxRatio);
   }
 
   std::function<int()> mGetRatio;
