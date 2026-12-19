@@ -19,7 +19,7 @@
 #if IPLUG_EDITOR
 /** Draws the expression-curve grid's column headers and the "Expr"/"Dynamics" row labels.
  *  Owns the kExpressionCC / kDynamicsCC parameters so the row labels can show the live CC
- *  number, mirroring how the other children of RebowExpressionCurveParametersControl each
+ *  number, mirroring how the other children of RebowExpressionCurveParametersContainer each
  *  declare their own parameter. Ignored for mouse so it never intercepts clicks; the parent
  *  forwards the cursor position for header hover highlighting. */
 class RebowExpressionCurveHeaderControl final : public iplug::igraphics::IControl

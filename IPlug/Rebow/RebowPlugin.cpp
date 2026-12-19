@@ -9,7 +9,7 @@
 #include "IPlug_include_in_plug_src.h"
 #include "IControls.h"
 #include "RebowBackgroundControl.h"
-#include "RebowExpressionCurveParametersControl.h"
+#include "RebowExpressionCurveParametersContainer.h"
 #include "RebowBehaviourControl.h"
 #include "RebowGraphControl.h"
 #include "RebowResolutionControl.h"
@@ -141,8 +141,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
             graphics->GetControlWithTag(kCtrlTagRebowExpressionCurveParameters))
       {
         expressionParameters->SetTargetAndDrawRECTs(
-          RebowExpressionCurveParametersControl::BoundsFor(bounds));
-        if (auto* typed = dynamic_cast<RebowExpressionCurveParametersControl*>(expressionParameters))
+          RebowExpressionCurveParametersContainer::BoundsFor(bounds));
+        if (auto* typed = dynamic_cast<RebowExpressionCurveParametersContainer*>(expressionParameters))
           typed->RestoreState();
         if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
         {
@@ -192,8 +192,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
                                   [this]() { return mVelocityScaleMode; },
                                   [this]() { return mVelocityScaleRatio; },
                                   mColours);
-    auto* expressionParameters = new RebowExpressionCurveParametersControl(
-      RebowExpressionCurveParametersControl::BoundsFor(bounds),
+    auto* expressionParameters = new RebowExpressionCurveParametersContainer(
+      RebowExpressionCurveParametersContainer::BoundsFor(bounds),
       mColours,
       noteLength,
       [ui](int parameter) { return ui->IsParameterHovered(parameter); },

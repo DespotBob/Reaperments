@@ -13,7 +13,7 @@
 #include "../RebowTabButtonControl.h"
 #include "../RebowBehaviourControl.h"
 #include "../RebowGraphControl.h"
-#include "../RebowExpressionCurveParametersControl.h"
+#include "../RebowExpressionCurveParametersContainer.h"
 
 namespace
 {
@@ -242,7 +242,7 @@ void TestBehaviourControlVisibilityAndMouse()
 void TestExpressionContainerVisibilityAndResize()
 {
   static RebowTestColours colours;
-  RebowExpressionCurveParametersControl control(
+  RebowExpressionCurveParametersContainer control(
     kEditor, colours, []() { return 0.5; },
     [](int) { return false; }, []() { return 0; }, []() { return 100; });
 

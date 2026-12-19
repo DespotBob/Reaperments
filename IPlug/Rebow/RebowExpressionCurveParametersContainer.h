@@ -21,13 +21,13 @@
 #include "RebowToggleButtonControl.h"
 
 #if IPLUG_EDITOR
-class RebowExpressionCurveParametersControl final : public iplug::igraphics::IContainerBase
+class RebowExpressionCurveParametersContainer final : public iplug::igraphics::IContainerBase
 {
 public:
   static constexpr float kDesignWidth = 860.0f;
   static constexpr float kDesignHeight = 410.0f;
 
-  RebowExpressionCurveParametersControl(const iplug::igraphics::IRECT& bounds,
+  RebowExpressionCurveParametersContainer(const iplug::igraphics::IRECT& bounds,
                                         const IRebowColours<iplug::igraphics::IColor>& colours,
                                         std::function<double()> noteLength,
                                         std::function<bool(int)> parameterHovered,
@@ -37,7 +37,7 @@ public:
   : IContainerBase(bounds,
                    [=](iplug::igraphics::IContainerBase* container,
                        const iplug::igraphics::IRECT& containerBounds) {
-                     static_cast<RebowExpressionCurveParametersControl*>(container)
+                     static_cast<RebowExpressionCurveParametersContainer*>(container)
                        ->AttachChildren(containerBounds);
                    })
   , mColours(colours)

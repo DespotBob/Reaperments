@@ -16,7 +16,7 @@
 #include "RebowPlugin.h"
 #endif
 #include "RebowBehaviourControl.h"
-#include "RebowExpressionCurveParametersControl.h"
+#include "RebowExpressionCurveParametersContainer.h"
 #include "RebowVelocityBarControl.h"
 
 #if IPLUG_EDITOR
@@ -75,7 +75,7 @@ public:
     mBehaviourControl = behaviour;
   }
 
-  void SetExpressionCurveParametersControl(RebowExpressionCurveParametersControl* expressionParameters)
+  void SetExpressionCurveParametersControl(RebowExpressionCurveParametersContainer* expressionParameters)
   {
     mExpressionCurveParametersControl = expressionParameters;
   }
@@ -126,7 +126,7 @@ public:
     }
 
     // Column headers, the "Expr"/"Dynamics" row labels and the drag hints are drawn by
-    // RebowExpressionCurveHeaderControl (a child of RebowExpressionCurveParametersControl)
+    // RebowExpressionCurveHeaderControl (a child of RebowExpressionCurveParametersContainer)
     // so they show and hide with that page.
 
     DrawTooltip(graphics);
@@ -847,7 +847,7 @@ public:
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
   RebowBehaviourControl* mBehaviourControl = nullptr;
-  RebowExpressionCurveParametersControl* mExpressionCurveParametersControl = nullptr;
+  RebowExpressionCurveParametersContainer* mExpressionCurveParametersControl = nullptr;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   RebowDisplayData mDisplayData;
 };
