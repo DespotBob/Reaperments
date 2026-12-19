@@ -124,33 +124,10 @@ public:
       DrawTooltip(graphics);
       return;
     }
-    Header(graphics, 1, 156, 56, "CC");
-    Header(graphics, 2, 218, 56, "Min");
-    Header(graphics, 3, 280, 56, "Max");
-    Header(graphics, 4, 338, 106, "");
-    Header(graphics, 5, 450, 84, "-");
 
-    Text(graphics, MidiCC::ShortName(Raw(kExpressionCC)).c_str(), 12, 62, 11, mColours.Expression(),
-         iplug::igraphics::EAlign::Near, true);
-    // Drawn by RebowVelocityBarControl.
-    // Drawn by RebowVelocityBarControl.
-    // Drawn by RebowShapeBoxControl.
-    // Drawn by RebowShapeBoxControl.
-    Text(graphics, MidiCC::ShortName(Raw(kDynamicsCC)).c_str(), 12, 92, 11, mColours.Dynamics(),
-         iplug::igraphics::EAlign::Near, true);
-    // Drawn by RebowVelocityBarControl.
-    // Drawn by RebowVelocityBarControl.
-    Text(graphics, "Drag a value left/right to change it. Double-click a value", 12, 114, 9,
-         mColours.Muted(), iplug::igraphics::EAlign::Near);
-    Text(graphics, "to reset it, or a column header to reset the column.", 12, 126, 9,
-         mColours.Muted(), iplug::igraphics::EAlign::Near);
-
-    // Drawn by RebowMenuBoxControl.
-
-
-    Text(graphics, "Blend", 784, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Shape", 829, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
-    Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(), iplug::igraphics::EAlign::Center, true);
+    // Column headers, the "Expr"/"Dynamics" row labels and the drag hints are drawn by
+    // RebowExpressionCurveHeaderControl (a child of RebowExpressionCurveParametersControl)
+    // so they show and hide with that page.
 
     DrawTooltip(graphics);
   }
@@ -327,6 +304,8 @@ public:
     IControl::OnMouseOver(x, y, iplug::igraphics::IMouseMod());
     if (mBehaviourControl)
       mBehaviourControl->SetMousePosition(x, y);
+    if (mExpressionCurveParametersControl)
+      mExpressionCurveParametersControl->SetMousePosition(x, y);
     if (std::abs(x - mLastX) > 1.0f || std::abs(y - mLastY) > 1.0f)
     {
       mLastX = x;
@@ -341,6 +320,8 @@ public:
     mLastY = -1.0f;
     if (mBehaviourControl)
       mBehaviourControl->SetMousePosition(-1.0f, -1.0f);
+    if (mExpressionCurveParametersControl)
+      mExpressionCurveParametersControl->SetMousePosition(-1.0f, -1.0f);
     IControl::OnMouseOut();
     SetDirty(false);
   }

@@ -100,6 +100,7 @@ enum ERebowControlTags
   kCtrlTagRebowExpressionSolo,
   kCtrlTagRebowDynamicsMute,
   kCtrlTagRebowDynamicsSolo,
+  kCtrlTagRebowExpressionCurveHeader,
   kCtrlTagRebowExpressionTab,
   kCtrlTagRebowBehaviourTab
 };

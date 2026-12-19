@@ -13,6 +13,7 @@
 #else
 #include "IRebowColours.h"
 #endif
+#include "RebowExpressionCurveHeaderControl.h"
 #include "RebowVelocityBarControl.h"
 #include "RebowValueBoxControl.h"
 #include "RebowShapeBoxControl.h"
@@ -76,6 +77,16 @@ public:
     mVisibleChanged = std::move(func);
   }
 
+  /** Forwards the cursor position so the header control can highlight the hovered column.
+   *  The page ignores the mouse, so the UI control relays hover events here. */
+  void SetMousePosition(float x, float y)
+  {
+    if (mHeaderControl != nullptr)
+    {
+      mHeaderControl->SetMousePosition(x, y);
+    }
+  }
+
   void OnAttached() override
   {
     IContainerBase::OnAttached();
@@ -87,30 +98,22 @@ public:
       return;
 
     UpdateScale();
-    Text(graphics, "Expr", 12, 62, 11, mColours.Expression(),
-         iplug::igraphics::EAlign::Near, true);
-    Text(graphics, "CC", 156, 46, 11, mColours.MutedDark(),
-         iplug::igraphics::EAlign::Near, true);
-    Text(graphics, "Min", 218, 46, 11, mColours.MutedDark(),
-         iplug::igraphics::EAlign::Near, true);
-    Text(graphics, "Max", 280, 46, 11, mColours.MutedDark(),
-         iplug::igraphics::EAlign::Near, true);
+    // Column headers, "Expr"/"Dynamics" row labels and the drag hints are drawn by
+    // RebowExpressionCurveHeaderControl so they show/hide with this page.
     Text(graphics, "Take-Over", 690, 46, 11, mColours.Muted(),
          iplug::igraphics::EAlign::Near, true);
     Text(graphics, "Blend", 784, 46, 11, mColours.Muted(),
          iplug::igraphics::EAlign::Center, true);
     Text(graphics, "Shape", 829, 46, 11, mColours.Muted(),
          iplug::igraphics::EAlign::Center, true);
-
-    Text(graphics, "Drag a value left/right to change it.", 12, 114, 9,
-         mColours.Muted(), iplug::igraphics::EAlign::Near);
-    Text(graphics, "Double-click a value to reset it.", 12, 126, 9,
-         mColours.Muted(), iplug::igraphics::EAlign::Near);
   }
 
 private:
   void AttachChildren(const iplug::igraphics::IRECT& bounds)
   {
+    mHeaderControl = new RebowExpressionCurveHeaderControl(bounds, mColours);
+    AddChildControl(mHeaderControl, kCtrlTagRebowExpressionCurveHeader);
+
     AddChildControl(new RebowToggleButtonControl(
                       RebowToggleButtonControl::BoundsFor(bounds, 100, 56),
                       kExpressionMute, "M", mColours.Expression(), mColours,
@@ -305,7 +308,9 @@ private:
         return;
 
       const int tag = child->GetTag();
-      if (tag == kCtrlTagRebowExpressionMute)
+      if (tag == kCtrlTagRebowExpressionCurveHeader)
+        child->SetTargetAndDrawRECTs(RebowExpressionCurveHeaderControl::BoundsFor(mRECT));
+      else if (tag == kCtrlTagRebowExpressionMute)
         child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 100, 56));
       else if (tag == kCtrlTagRebowExpressionSolo)
         child->SetTargetAndDrawRECTs(RebowToggleButtonControl::BoundsFor(mRECT, 128, 56));
@@ -365,6 +370,7 @@ private:
   }
 
   bool mVisible = false;
+  RebowExpressionCurveHeaderControl* mHeaderControl = nullptr;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   std::function<void(bool)> mVisibleChanged;
   std::function<double()> mNoteLength;

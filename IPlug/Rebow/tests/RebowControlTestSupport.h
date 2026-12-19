@@ -136,6 +136,10 @@ public:
     mCalls.push_back({DrawCall::Kind::FillCircle, color,
                       {x - radius, y - radius, x + radius, y + radius}, ""});
   }
+  void FillTriangle(const IColor&, float, float, float, float, float, float)
+  {
+    mCalls.push_back({DrawCall::Kind::None, IColor(), IRECT(), ""});
+  }
   void DrawText(const IText& text, const char* string, const IRECT& rect)
   {
     mCalls.push_back({DrawCall::Kind::DrawText, text.color, rect, string ? string : ""});
@@ -506,6 +510,7 @@ enum ERebowControlTags
   kCtrlTagRebowExpressionSolo,
   kCtrlTagRebowDynamicsMute,
   kCtrlTagRebowDynamicsSolo,
+  kCtrlTagRebowExpressionCurveHeader,
   kCtrlTagRebowExpressionTab,
   kCtrlTagRebowBehaviourTab
 };
