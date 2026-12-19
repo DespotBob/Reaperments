@@ -102,7 +102,9 @@ enum ERebowControlTags
   kCtrlTagRebowDynamicsSolo,
   kCtrlTagRebowExpressionCurveHeader,
   kCtrlTagRebowExpressionTab,
-  kCtrlTagRebowBehaviourTab
+  kCtrlTagRebowBehaviourTab,
+  kCtrlTagRebowVelocityScaleDropdown,
+  kCtrlTagRebowVelocityScaleRatio
 };
 
 class RebowPlugin final : public iplug::Plugin

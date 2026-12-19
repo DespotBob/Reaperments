@@ -8,13 +8,16 @@
 #if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
-#include "RebowColors.h"
-#include "RebowPlugin.h"
+#include "../RebowColors.h"
+#include "../RebowPlugin.h"
 #else
-#include "IRebowColours.h"
+#include "../IRebowColours.h"
 #endif
 
 #if IPLUG_EDITOR
+namespace Rebow::Controls
+{
+/** Displays a numeric parameter, formatting time parameters in milliseconds. */
 class RebowValueBoxControl final : public iplug::igraphics::IControl
 {
 public:
@@ -89,4 +92,5 @@ private:
   std::function<bool()> mHovered;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
 };
+}
 #endif

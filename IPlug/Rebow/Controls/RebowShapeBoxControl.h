@@ -8,15 +8,18 @@
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
 #include "ISender.h"
-#include "RebowColors.h"
-#include "RebowOutputParameters.h"
-#include "RebowPlugin.h"
+#include "../RebowColors.h"
+#include "../RebowOutputParameters.h"
+#include "../RebowPlugin.h"
 #else
-#include "IRebowColours.h"
-#include "RebowOutputParameters.h"
+#include "../IRebowColours.h"
+#include "../RebowOutputParameters.h"
 #endif
 
 #if IPLUG_EDITOR
+namespace Rebow::Controls
+{
+/** Previews an envelope shape, including the velocity-adjusted attack when applicable. */
 class RebowShapeBoxControl final : public iplug::igraphics::IControl
 {
 public:
@@ -205,4 +208,5 @@ private:
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   RebowDisplayData mDisplayData;
 };
+}
 #endif

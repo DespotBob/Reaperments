@@ -6,13 +6,16 @@
 #if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
-#include "IRebowColours.h"
-#include "RebowColors.h"
+#include "../IRebowColours.h"
+#include "../RebowColors.h"
 #else
-#include "IRebowColours.h"
+#include "../IRebowColours.h"
 #endif
 
 #if IPLUG_EDITOR
+namespace Rebow::Controls
+{
+/** Displays and toggles a page's active state through callbacks. */
 class RebowTabButtonControl final : public iplug::igraphics::IControl
 {
 public:
@@ -90,4 +93,5 @@ private:
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   bool mMouseHovered = false;
 };
+}
 #endif

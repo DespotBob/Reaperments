@@ -512,7 +512,9 @@ enum ERebowControlTags
   kCtrlTagRebowDynamicsSolo,
   kCtrlTagRebowExpressionCurveHeader,
   kCtrlTagRebowExpressionTab,
-  kCtrlTagRebowBehaviourTab
+  kCtrlTagRebowBehaviourTab,
+  kCtrlTagRebowVelocityScaleDropdown,
+  kCtrlTagRebowVelocityScaleRatio
 };
 
 inline RebowOutputParameters RebowGraphOutput(

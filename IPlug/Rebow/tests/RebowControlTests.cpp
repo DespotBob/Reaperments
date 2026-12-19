@@ -5,13 +5,13 @@
 #include <memory>
 
 #include "../RebowBackgroundControl.h"
-#include "../RebowVelocityBarControl.h"
-#include "../RebowValueBoxControl.h"
-#include "../RebowMenuBoxControl.h"
-#include "../RebowShapeBoxControl.h"
-#include "../RebowToggleButtonControl.h"
-#include "../RebowTabButtonControl.h"
-#include "../RebowBehaviourControl.h"
+#include "../Controls/RebowVelocityBarControl.h"
+#include "../Controls/RebowValueBoxControl.h"
+#include "../Controls/RebowMenuBoxControl.h"
+#include "../Controls/RebowShapeBoxControl.h"
+#include "../Controls/RebowToggleButtonControl.h"
+#include "../Controls/RebowTabButtonControl.h"
+#include "../RebowBehaviourContainer.h"
 #include "../RebowGraphControl.h"
 #include "../RebowExpressionCurveParametersContainer.h"
 
@@ -27,6 +27,12 @@ void Check(bool condition, const char* message)
 }
 
 using namespace iplug;
+using Rebow::Controls::RebowMenuBoxControl;
+using Rebow::Controls::RebowShapeBoxControl;
+using Rebow::Controls::RebowTabButtonControl;
+using Rebow::Controls::RebowToggleButtonControl;
+using Rebow::Controls::RebowValueBoxControl;
+using Rebow::Controls::RebowVelocityBarControl;
 using iplug::igraphics::DrawCall;
 using iplug::igraphics::IGraphics;
 using iplug::igraphics::IRECT;
@@ -218,7 +224,7 @@ void TestBehaviourControlVisibilityAndMouse()
   static RebowTestColours colours;
   int mode = 0;
   int ratio = 100;
-  RebowBehaviourControl control(
+  RebowBehaviourContainer control(
     kEditor,
     [&]() { return mode; }, [&](int value) { mode = value; },
     [&]() { return ratio; }, [&](int value) { ratio = value; },
@@ -228,7 +234,17 @@ void TestBehaviourControlVisibilityAndMouse()
   control.SetVisible(true);
   Check(control.IsVisible(), "behaviour control can be latched visible");
 
-  control.HandleMouseDown(300, 165);
+  control.SetMousePosition(300, 165);
+  Check(control.HandleMouseDown(300, 165), "behaviour dropdown click is consumed");
+  control.SetMousePosition(300, 195);
+  IGraphics popupGraphics;
+  control.Draw(popupGraphics);
+  control.DrawPopupOverlay(popupGraphics);
+  bool sawMode = false;
+  for (const auto& call : popupGraphics.Calls())
+    sawMode |= call.kind == DrawCall::Kind::DrawText &&
+               (call.text == "Factor" || call.text == "Log" || call.text == "Exp");
+  Check(sawMode, "behaviour dropdown popup draws scaling modes");
   Check(control.IsVisible(), "behaviour mouse handling remains stable");
   control.HandleMouseDown(550, 165);
   Check(ratio >= 0 && ratio <= 400, "behaviour ratio is clamped");

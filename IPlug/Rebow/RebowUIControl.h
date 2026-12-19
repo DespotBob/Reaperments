@@ -15,9 +15,9 @@
 #include "RebowColors.h"
 #include "RebowPlugin.h"
 #endif
-#include "RebowBehaviourControl.h"
+#include "RebowBehaviourContainer.h"
 #include "RebowExpressionCurveParametersContainer.h"
-#include "RebowVelocityBarControl.h"
+#include "Controls/RebowVelocityBarControl.h"
 
 #if IPLUG_EDITOR
 /** Builds the output-curve spec for one of the two outputs. Shared by the graph preview
@@ -70,7 +70,7 @@ public:
   {
   }
 
-  void SetBehaviourControl(RebowBehaviourControl* behaviour)
+  void SetBehaviourControl(RebowBehaviourContainer* behaviour)
   {
     mBehaviourControl = behaviour;
   }
@@ -121,6 +121,7 @@ public:
 
     if (mBehaviourControl && mBehaviourControl->IsVisible())
     {
+      mBehaviourControl->DrawPopupOverlay(graphics);
       DrawTooltip(graphics);
       return;
     }
@@ -846,7 +847,7 @@ public:
   int mTooltipMode = 0;
   std::function<int()> mGetVelocityScaleMode;
   std::function<int()> mGetVelocityScaleRatio;
-  RebowBehaviourControl* mBehaviourControl = nullptr;
+  RebowBehaviourContainer* mBehaviourControl = nullptr;
   RebowExpressionCurveParametersContainer* mExpressionCurveParametersControl = nullptr;
   const IRebowColours<iplug::igraphics::IColor>& mColours;
   RebowDisplayData mDisplayData;

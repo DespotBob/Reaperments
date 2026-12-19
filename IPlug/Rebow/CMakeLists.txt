@@ -66,15 +66,16 @@ if(REBOW_BUILD_PLUGIN)
       IRebowColours.h
       RebowBackgroundControl.h
       RebowExpressionCurveParametersContainer.h
-      RebowBehaviourControl.h
+      RebowBehaviourContainer.h
+      RebowVelocityScaleRatioControl.h
       RebowGraphControl.h
       RebowResolutionControl.h
-      RebowVelocityBarControl.h
-      RebowValueBoxControl.h
-      RebowShapeBoxControl.h
-      RebowMenuBoxControl.h
-      RebowToggleButtonControl.h
-      RebowTabButtonControl.h
+      Controls/RebowVelocityBarControl.h
+      Controls/RebowValueBoxControl.h
+      Controls/RebowShapeBoxControl.h
+      Controls/RebowMenuBoxControl.h
+      Controls/RebowToggleButtonControl.h
+      Controls/RebowTabButtonControl.h
       RebowUIControl.h
       config.h
     FORMATS VST3

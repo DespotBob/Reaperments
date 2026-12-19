@@ -7,13 +7,16 @@
 #if !defined(REBOW_CONTROL_TEST)
 #include "IPlug_include_in_plug_hdr.h"
 #include "IControls.h"
-#include "RebowColors.h"
-#include "RebowPlugin.h"
+#include "../RebowColors.h"
+#include "../RebowPlugin.h"
 #else
-#include "IRebowColours.h"
+#include "../IRebowColours.h"
 #endif
 
 #if IPLUG_EDITOR
+namespace Rebow::Controls
+{
+/** Displays a velocity-dependent parameter as a bar relative to a neutral value. */
 class RebowVelocityBarControl final : public iplug::igraphics::IControl
 {
 public:
@@ -102,4 +105,5 @@ private:
   float mScaleX = 1.0f;
   float mScaleY = 1.0f;
 };
+}
 #endif

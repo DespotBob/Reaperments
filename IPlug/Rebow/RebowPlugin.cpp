@@ -10,16 +10,16 @@
 #include "IControls.h"
 #include "RebowBackgroundControl.h"
 #include "RebowExpressionCurveParametersContainer.h"
-#include "RebowBehaviourControl.h"
+#include "RebowBehaviourContainer.h"
 #include "RebowGraphControl.h"
 #include "RebowResolutionControl.h"
 #include "RebowUIControl.h"
-#include "RebowVelocityBarControl.h"
-#include "RebowValueBoxControl.h"
-#include "RebowShapeBoxControl.h"
-#include "RebowMenuBoxControl.h"
-#include "RebowToggleButtonControl.h"
-#include "RebowTabButtonControl.h"
+#include "Controls/RebowVelocityBarControl.h"
+#include "Controls/RebowValueBoxControl.h"
+#include "Controls/RebowShapeBoxControl.h"
+#include "Controls/RebowMenuBoxControl.h"
+#include "Controls/RebowToggleButtonControl.h"
+#include "Controls/RebowTabButtonControl.h"
 
 namespace
 {
@@ -119,22 +119,22 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         resolution->SetTargetAndDrawRECTs(RebowResolutionControl::BoundsFor(bounds));
       if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
       {
-        if (auto* typed = dynamic_cast<RebowBehaviourControl*>(behaviour))
+        if (auto* typed = dynamic_cast<RebowBehaviourContainer*>(behaviour))
         {
-          typed->SetTargetAndDrawRECTs(RebowBehaviourControl::BoundsFor(bounds));
+          typed->SetTargetAndDrawRECTs(RebowBehaviourContainer::BoundsFor(bounds));
           typed->RestoreState();
         }
       }
       if (auto* behaviourTab = graphics->GetControlWithTag(kCtrlTagRebowBehaviourTab))
       {
-        behaviourTab->SetTargetAndDrawRECTs(RebowTabButtonControl::BoundsFor(bounds, 760));
-        if (auto* typed = dynamic_cast<RebowTabButtonControl*>(behaviourTab))
+        behaviourTab->SetTargetAndDrawRECTs(Rebow::Controls::RebowTabButtonControl::BoundsFor(bounds, 760));
+        if (auto* typed = dynamic_cast<Rebow::Controls::RebowTabButtonControl*>(behaviourTab))
           typed->RestoreState();
       }
       if (auto* expressionTab = graphics->GetControlWithTag(kCtrlTagRebowExpressionTab))
       {
-        expressionTab->SetTargetAndDrawRECTs(RebowTabButtonControl::BoundsFor(bounds, 664));
-        if (auto* typed = dynamic_cast<RebowTabButtonControl*>(expressionTab))
+        expressionTab->SetTargetAndDrawRECTs(Rebow::Controls::RebowTabButtonControl::BoundsFor(bounds, 664));
+        if (auto* typed = dynamic_cast<Rebow::Controls::RebowTabButtonControl*>(expressionTab))
           typed->RestoreState();
       }
       if (auto* expressionParameters =
@@ -146,12 +146,12 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
           typed->RestoreState();
         if (auto* behaviour = graphics->GetControlWithTag(kCtrlTagRebowBehaviour))
         {
-          if (auto* typed = dynamic_cast<RebowBehaviourControl*>(behaviour))
+          if (auto* typed = dynamic_cast<RebowBehaviourContainer*>(behaviour))
             typed->RestoreState();
         }
       }
       if (auto* control = graphics->GetControlWithTag(kCtrlTagRebowMenuNoteLength))
-        control->SetTargetAndDrawRECTs(RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22));
+        control->SetTargetAndDrawRECTs(Rebow::Controls::RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22));
       if (auto* title = graphics->GetControlWithTag(kCtrlTagRebowTitle))
         title->SetTargetAndDrawRECTs(bounds);
       return;
@@ -204,8 +204,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       });
     graphics->AttachControl(expressionParameters, kCtrlTagRebowExpressionCurveParameters);
     expressionParameters->RestoreState();
-    auto* behaviour = new RebowBehaviourControl(
-      RebowBehaviourControl::BoundsFor(bounds),
+    auto* behaviour = new RebowBehaviourContainer(
+      RebowBehaviourContainer::BoundsFor(bounds),
       [this]() { return mVelocityScaleMode; },
       [this](int mode) { mVelocityScaleMode = mode; },
       [this]() { return mVelocityScaleRatio; },
@@ -225,8 +225,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
     ui->SetBehaviourControl(behaviour);
     resolution->SetHoverFunc([ui]() { return ui->IsResolutionSliderHovered(); });
     graphics->AttachControl(ui, kCtrlTagRebowUI);
-    auto* noteLengthMenu = new RebowMenuBoxControl(
-      RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22),
+    auto* noteLengthMenu = new Rebow::Controls::RebowMenuBoxControl(
+      Rebow::Controls::RebowMenuBoxControl::BoundsFor(bounds, 720, 376, 120, 22),
       kNoteLength, "NOTE LENGTH", true,
       [ui]() { return ui->IsParameterHovered(kNoteLength); },
       mColours,
@@ -234,8 +234,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
         ui->OpenDropdown(parameter, anchor);
       });
     graphics->AttachControl(noteLengthMenu, kCtrlTagRebowMenuNoteLength);
-    auto* expressionTab = new RebowTabButtonControl(
-      RebowTabButtonControl::BoundsFor(bounds, 664),
+    auto* expressionTab = new Rebow::Controls::RebowTabButtonControl(
+      Rebow::Controls::RebowTabButtonControl::BoundsFor(bounds, 664),
       "Expression",
       [expressionParameters]() { return expressionParameters->IsVisible(); },
       []() { return false; },
@@ -248,8 +248,8 @@ RebowPlugin::RebowPlugin(const iplug::InstanceInfo& info)
       mColours);
     expressionTab->RestoreState();
     graphics->AttachControl(expressionTab, kCtrlTagRebowExpressionTab);
-    auto* behaviourTab = new RebowTabButtonControl(
-      RebowTabButtonControl::BoundsFor(bounds, 760),
+    auto* behaviourTab = new Rebow::Controls::RebowTabButtonControl(
+      Rebow::Controls::RebowTabButtonControl::BoundsFor(bounds, 760),
       "Behaviour",
       [behaviour]() { return behaviour->IsVisible(); },
       []() { return false; },

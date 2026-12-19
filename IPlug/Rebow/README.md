@@ -58,6 +58,15 @@ coordinates or parameter values. Note Length and Retrigger use in-UI dropdown
 lists, so opening, selecting, and dismissing them behaves consistently across
 platforms without depending on native popup menus.
 
+The shared UI widgets live in `Controls/` and in the `Rebow::Controls` C++
+namespace. `RebowVelocityBarControl` displays a velocity-dependent amount
+relative to a neutral value; `RebowValueBoxControl` displays a numeric or time
+parameter; `RebowToggleButtonControl` toggles a boolean parameter;
+`RebowTabButtonControl` switches a page through callbacks;
+`RebowShapeBoxControl` previews an envelope shape; and `RebowMenuBoxControl`
+displays an enum parameter or callback-backed value and opens a selectable list.
+Page-specific containers and controls remain alongside the plugin.
+
 Expression and Dynamics each have latching Mute (M) and Solo (S) buttons.
 If any output is soloed, only soloed outputs can generate CCs; mute always
 takes precedence. Incoming MIDI is unaffected. Envelopes continue running
